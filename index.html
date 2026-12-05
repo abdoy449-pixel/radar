@@ -14,7 +14,7 @@ button{padding:10px 14px;border:1px solid var(--b);border-radius:8px;background:
 button.p,button.on{background:var(--p);color:var(--pt);border-color:var(--p)}button.d{color:var(--d)}button.s{padding:4px 10px;font-size:13px}
 .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.r>*{flex:1;min-width:90px}.r>button{flex:0 0 auto}
 .i{display:flex;gap:8px;align-items:center;border-top:1px solid var(--b);padding:8px 0}.i .n{flex:1}
-.m{color:var(--m);font-size:13px}.ok{color:var(--p)}.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{flex:1}
+.m{color:var(--m);font-size:13px}.ok{color:var(--p)}.tabs{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}.tabs button{flex:1 0 auto;white-space:nowrap}
 .w{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid var(--b);padding:6px;text-align:right;white-space:nowrap}
 .chk{display:flex;gap:8px;align-items:center;padding:3px 0}.chk input{width:auto}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--b);border-radius:12px;padding:8px 14px;margin:6px 0 12px}.hd img{height:52px;width:auto;max-width:46%;object-fit:contain}
@@ -22,7 +22,7 @@ button.p,button.on{background:var(--p);color:var(--pt);border-color:var(--p)}but
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import{getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword,deleteUser,updatePassword}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import{getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,getDoc,onSnapshot,query,where}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,getDoc,onSnapshot,query,where,documentId}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const CFG={apiKey:"AIzaSyCsCKBL2EKuErRUwaSaZtBhzxd3_MvjC1k",authDomain:"radar-8976b.firebaseapp.com",projectId:"radar-8976b",storageBucket:"radar-8976b.firebasestorage.app",messagingSenderId:"978881226924",appId:"1:978881226924:web:c2452c389b67ff71e9d709"};
 const ADMIN="abdoy449@gmail.com";
 const app=initializeApp(CFG),auth=getAuth(app),db=getFirestore(app);
@@ -34,7 +34,7 @@ try{const t=localStorage.getItem('theme');if(t)root.setAttribute('data-theme',t)
 paintTh();
 $('#th').addEventListener('click',()=>{const t=isDark()?'light':'dark';root.setAttribute('data-theme',t);try{localStorage.setItem('theme',t)}catch(e){}paintTh()});
 const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,y]of Object.entries(a)){if(x==='on')for(const[v,f]of Object.entries(y))e.addEventListener(v,f);else if(x==='text')e.textContent=y;else if(x==='value')e.value=y;else e.setAttribute(x,y)}k.flat().forEach(c=>e.append(c));return e};
-const S={projects:[],products:[],branches:[],visits:[],users:[],creds:[],live:[],pid:'',tab:'proj',me:null,admin:false,busy:false};
+const S={projects:[],products:[],branches:[],visits:[],users:[],creds:[],live:[],templates:[],reports:[],from:Date.now()-30*864e5,pid:'',tab:'proj',me:null,admin:false,busy:false};
 const DAYS=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'],ST=['متوفر','غير متوفر'];
 const GOV=['القاهرة','الجيزة','الإسكندرية','القليوبية','الشرقية','الدقهلية','الغربية','المنوفية','البحيرة','كفر الشيخ','دمياط','بورسعيد','الإسماعيلية','السويس','شمال سيناء','جنوب سيناء','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح'];
 const bl=b=>`${b.chain?b.chain+' - ':''}${b.name}${b.gov?' ('+b.gov+')':''}`;
@@ -48,16 +48,16 @@ const err=e=>alert(e.code==='permission-denied'?'مرفوض: أنت خارج ن�
 let dirty=false;
 const soft=()=>{const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&$('#app').contains(a)){dirty=true}else render()};
 document.addEventListener('focusout',()=>{if(dirty)setTimeout(()=>{const a=document.activeElement;if(!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))){dirty=false;render()}},60)});
-let unsubs=[];
+let unsubs=[],rs=[],ps=[],lastP='',bparts={};
 const sub=(n,q)=>unsubs.push(onSnapshot(q||C(n),s=>{S[n]=s.docs.map(d=>({id:d.id,...d.data()}));if(n==='projects'&&!S.projects.find(p=>p.id===S.pid))S.pid=(S.projects[0]||{}).id||'';soft()},e=>console.error(n,e)));
 
 onAuthStateChanged(auth,async u=>{
-  unsubs.forEach(f=>f());unsubs=[];S.me=null;stopTrack();
+  unsubs.forEach(f=>f());unsubs=[];rs.forEach(f=>f());rs=[];ps.forEach(f=>f());ps=[];lastP='';bparts={};S.me=null;stopTrack();
   if(!u){return login()}
   S.admin=u.email===ADMIN;
   if(!S.admin){const s=await getDoc(D('users',u.uid));if(!s.exists()){$('#app').textContent='حسابك غير مفعّل. تواصل مع المدير.';return}if(s.data().active===false){await signOut(auth);$('#app').textContent='تم إيقاف حسابك. تواصل مع المدير.';return}S.me={id:u.uid,...s.data()}}
-  ['projects','products','branches'].forEach(n=>sub(n));
-  if(S.admin){sub('visits');sub('users');sub('creds');sub('live')}else{sub('visits',query(C('visits'),where('coordUid','==',u.uid)));startTrack()}
+  if(S.admin)['projects','products','branches','templates'].forEach(n=>sub(n));
+  if(S.admin){subRange();sub('users');sub('creds');sub('live')}else{sub('visits',query(C('visits'),where('coordUid','==',u.uid)));sub('reports',query(C('reports'),where('coordUid','==',u.uid)));subCoord();startTrack()}
   render();
 });
 function login(){
@@ -70,8 +70,8 @@ function render(){
   const top=el('div',{class:'r',style:'margin-bottom:8px'},el('span',{class:'m',text:S.admin?'المدير':S.me.name}),el('button',{class:'s',text:'خروج',on:{click:()=>signOut(auth)}}));
   a.append(top);
   if(!S.admin)return a.append(coordView());
-  a.append(el('div',{class:'tabs'},[['proj','المشاريع'],['coord','المنسقين'],['vis','الزيارات'],['live','المنسقين الآن']].map(([k,t])=>el('button',{class:S.tab===k?'on':'',text:t,on:{click:()=>{S.tab=k;render()}}}))));
-  a.append(S.tab==='proj'?projView():S.tab==='coord'?coordAdmin():S.tab==='live'?liveView():visView());
+  a.append(el('div',{class:'tabs'},[['proj','المشاريع'],['coord','المنسقين'],['tpl','القوالب'],['vis','الزيارات'],['rep','التقارير'],['live','المنسقين الآن']].map(([k,t])=>el('button',{class:S.tab===k?'on':'',text:t,on:{click:()=>{S.tab=k;render()}}}))));
+  a.append(S.tab==='proj'?projView():S.tab==='coord'?coordAdmin():S.tab==='live'?liveView():S.tab==='tpl'?tplView():S.tab==='rep'?repView():visView());
 }
 const picker=()=>[el('label',{text:'المشروع'}),el('select',{on:{change:e=>{S.pid=e.target.value;render()}}},S.projects.map(p=>{const o=el('option',{value:p.id,text:p.name});if(p.id===S.pid)o.selected=true;return o}))];
 
@@ -138,6 +138,85 @@ function coordAdmin(){
     pages>1?el('div',{class:'r',style:'margin-top:8px'},el('button',{class:'s',text:'السابق',on:{click:()=>{if(CS.pg>0){CS.pg--;rer()}}}}),el('span',{class:'m',text:(CS.pg+1)+' / '+pages}),el('button',{class:'s',text:'التالي',on:{click:()=>{if(CS.pg<pages-1){CS.pg++;rer()}}}})):''));
   return box;
 }
+/* ---------- Templates, reports, scoped loading ---------- */
+const FQ={daily:'يومي',weekly:'أسبوعي',monthly:'شهري'},FT=[['text','نص'],['number','رقم'],['select','قائمة اختيار'],['yesno','نعم/لا'],['date','تاريخ'],['textarea','نص طويل']];
+const TB={open:false,id:null,name:'',kind:'products',freq:'daily',fields:[]},RS={t:'',q:''};
+const mp=(n,s)=>{S[n]=s.docs.map(d=>({id:d.id,...d.data()}));soft()};
+function subRange(){rs.forEach(f=>f());rs=[];rs.push(onSnapshot(query(C('visits'),where('startTs','>=',S.from)),s=>mp('visits',s)),onSnapshot(query(C('reports'),where('ts','>=',S.from)),s=>mp('reports',s)))}
+function subCoord(){const ids=S.me.branchIds||[];for(let i=0;i<ids.length;i+=30)unsubs.push(onSnapshot(query(C('branches'),where(documentId(),'in',ids.slice(i,i+30))),s=>{bparts[i]=s.docs.map(d=>({id:d.id,...d.data()}));S.branches=Object.values(bparts).flat();loadProj();soft()}))}
+function loadProj(){const p=[...new Set(S.branches.map(b=>b.projectId))].sort().slice(0,30),k=p.join();if(k===lastP)return;lastP=k;ps.forEach(f=>f());ps=[];if(!p.length)return;
+  ps.push(onSnapshot(query(C('products'),where('projectId','in',p)),s=>mp('products',s)),onSnapshot(query(C('templates'),where('projectId','in',p)),s=>mp('templates',s)),onSnapshot(query(C('projects'),where(documentId(),'in',p)),s=>mp('projects',s)))}
+const fromDate=()=>el('div',{},el('label',{text:'من تاريخ (لتخفيف الحمل: الأحدث فقط)'}),el('input',{type:'date',value:new Date(S.from).toISOString().slice(0,10),on:{change:e=>{if(e.target.value){S.from=new Date(e.target.value).getTime();subRange();render()}}}}));
+function csv(name,head,rows){const q=x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"';el('a',{href:URL.createObjectURL(new Blob(['\ufeff'+[head,...rows].map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'})),download:name}).click()}
+const pk=f=>{const d=new Date(),y=d.getFullYear(),p=n=>String(n).padStart(2,'0');if(f==='monthly')return y+'-'+p(d.getMonth()+1);
+  if(f==='weekly'){const w=new Date(d);w.setDate(d.getDate()-((d.getDay()+1)%7));return 'W'+w.getFullYear()+'-'+p(w.getMonth()+1)+'-'+p(w.getDate())}return y+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
+function fld(f){const t=f.type;let i;
+  if(t==='select'||t==='yesno')i=el('select',{},el('option',{value:'',text:'—'}),(t==='yesno'?['نعم','لا']:f.options||[]).map(x=>el('option',{value:x,text:x})));
+  else if(t==='textarea')i=el('textarea',{rows:'2'});
+  else i=el('input',t==='number'?{type:'number',inputmode:'decimal',step:'any'}:{type:t==='date'?'date':'text'});
+  return{f,node:el('div',{},el('label',{text:f.label+(f.required?' *':'')}),i),get:()=>t==='number'&&i.value!==''?+i.value:i.value}}
+function tplForms(open){
+  const prs=S.products.filter(p=>p.projectId===open.projectId).sort((x,y)=>(x.family||'').localeCompare(y.family||'')||x.name.localeCompare(y.name));
+  return S.templates.filter(t=>t.projectId===open.projectId&&t.active!==false).map(t=>{
+    const key=pk(t.freq),card=el('div',{class:'c'},el('h2',{text:t.name+' · '+FQ[t.freq]}));
+    if(S.reports.find(r=>r.templateId===t.id&&r.branchId===open.branchId&&r.periodKey===key)){card.append(el('div',{class:'ok',text:'✅ تم تسليمه لهذه الفترة'}));return card}
+    let rows=null,fs=null;
+    if(t.kind==='products'){rows=prs.map(p=>({p,fs:t.fields.map(fld)}));rows.forEach(r=>card.append(el('div',{class:'i',style:'flex-wrap:wrap'},r.p.image?el('img',{src:r.p.image,style:'width:44px;height:44px;object-fit:cover;border-radius:8px'}):'',el('div',{class:'n',text:r.p.name+' · '+(r.p.code||'')}),el('div',{class:'r',style:'width:100%'},r.fs.map(f=>f.node)))))}
+    else{fs=t.fields.map(fld);card.append(fs.map(f=>f.node))}
+    const miss=a=>a.some(f=>f.f.required&&(f.get()===''||f.get()==null)),b=el('button',{class:'p',style:'width:100%;margin-top:10px',text:'إرسال التقرير'});
+    b.addEventListener('click',async()=>{
+      if(rows){const x=rows.find(r=>miss(r.fs));if(x)return alert('أكمل الحقول المطلوبة (*) للمنتج: '+x.p.name)}else if(miss(fs))return alert('أكمل الحقول المطلوبة (*)');
+      b.disabled=true;const pay=rows?{rows:rows.map(r=>({pid:r.p.id,name:r.p.name,family:r.p.family||'',code:r.p.code||'',vals:r.fs.map(f=>({l:f.f.label,v:f.get()}))}))}:{answers:fs.map(f=>({l:f.f.label,v:f.get()}))};
+      try{await addDoc(C('reports'),{templateId:t.id,templateName:t.name,kind:t.kind,freq:t.freq,periodKey:key,projectId:open.projectId,branchId:open.branchId,branchName:open.branchName,visitId:open.id,coordUid:S.me.id,coordName:S.me.name,ts:Date.now(),...pay})}catch(e){b.disabled=false;err(e)}});
+    card.append(b);return card});
+}
+const loadX=()=>window.XLSX?Promise.resolve():new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';x.onload=ok;x.onerror=()=>no(new Error('تعذّر تحميل مكتبة Excel'));document.head.append(x)});
+async function readHeaders(file,kind){await loadX();const wb=XLSX.read(await file.arrayBuffer()),r=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}),smp=r[1]||[];
+  return(r[0]||[]).map((x,i)=>({label:String(x).trim(),type:typeof smp[i]==='number'?'number':'text',required:false,options:''})).filter(f=>f.label&&!(kind==='products'&&/^(المنتج|اسم المنتج|الكود|كود المنتج|العائلة|عائلة المنتج|product|code|family)$/i.test(f.label)))}
+function tplView(){
+  const box=el('div');if(!S.projects.length){box.append(el('div',{class:'c m',text:'أضف مشروعاً أولاً.'}));return box}
+  box.append(el('div',{class:'c'},...picker()));
+  const list=el('div',{class:'c'},el('div',{class:'r'},el('h2',{text:'القوالب'}),el('button',{class:'p s',text:'+ قالب جديد',on:{click:()=>{Object.assign(TB,{open:true,id:null,name:'',kind:'products',freq:'daily',fields:[]});render()}}})));
+  S.templates.filter(t=>t.projectId===S.pid).forEach(t=>list.append(el('div',{class:'i'},el('div',{class:'n'},el('div',{text:t.name}),el('div',{class:'m',text:(t.kind==='products'?'جدول منتجات':'عام')+' · '+FQ[t.freq]+' · '+t.fields.length+' حقل'+(t.active===false?' · موقوف':'')})),
+    el('button',{class:'s',text:'✏️',on:{click:()=>{Object.assign(TB,{open:true,id:t.id,name:t.name,kind:t.kind,freq:t.freq,fields:t.fields.map(f=>({...f,options:(f.options||[]).join(',')}))});render()}}}),
+    el('button',{class:'s',text:t.active===false?'▶':'⏸',on:{click:()=>updateDoc(D('templates',t.id),{active:t.active===false})}}),
+    el('button',{class:'d s',text:'🗑',on:{click:()=>confirm('حذف القالب؟')&&deleteDoc(D('templates',t.id))}}))));
+  box.append(list);if(TB.open)box.append(builder());return box;
+}
+function builder(){
+  const c=el('div',{class:'c'},el('h2',{text:TB.id?'تعديل قالب':'قالب جديد'})),opt=(l,cur)=>l.map(([v,t])=>{const o=el('option',{value:v,text:t});if(cur===v)o.selected=true;return o});
+  c.append(el('input',{placeholder:'اسم القالب (مثلاً جرد الاستوك)',value:TB.name,on:{input:e=>TB.name=e.target.value}}),
+    el('div',{class:'r',style:'margin-top:8px'},el('select',{on:{change:e=>TB.kind=e.target.value}},opt([['products','جدول منتجات (الحقول لكل منتج)'],['general','عام (مرة في الزيارة)']],TB.kind)),el('select',{on:{change:e=>TB.freq=e.target.value}},opt([['daily','يومي'],['weekly','أسبوعي'],['monthly','شهري']],TB.freq))));
+  TB.fields.forEach((f,i)=>c.append(el('div',{class:'i',style:'flex-wrap:wrap'},el('input',{placeholder:'اسم الحقل',value:f.label,on:{input:e=>f.label=e.target.value}}),
+    el('select',{on:{change:e=>{f.type=e.target.value;render()}}},opt(FT,f.type)),
+    el('label',{class:'chk'},el('input',{type:'checkbox',...(f.required?{checked:''}:{}),on:{change:e=>f.required=e.target.checked}}),'مطلوب'),
+    el('button',{class:'d s',text:'✕',on:{click:()=>{TB.fields.splice(i,1);render()}}}),
+    f.type==='select'?el('input',{placeholder:'الاختيارات مفصولة بفاصلة: ا,ب,ج',style:'width:100%',value:f.options||'',on:{input:e=>f.options=e.target.value}}):'')));
+  const js=el('textarea',{rows:'4',dir:'ltr',placeholder:'{"name":"جرد","kind":"products","freq":"weekly","fields":[{"label":"عدد القطع","type":"number","required":true}]}'});
+  c.append(el('button',{class:'s',style:'margin-top:8px',text:'+ حقل',on:{click:()=>{TB.fields.push({label:'',type:'text',required:false,options:''});render()}}}),
+    el('label',{text:'استيراد عناوين الأعمدة من ملف Excel (الصف الأول)'}),el('input',{type:'file',accept:'.xlsx,.xls,.csv',on:{change:async e=>{const f=e.target.files[0];if(!f)return;try{TB.fields.push(...await readHeaders(f,TB.kind));render()}catch(x){alert(x.message||x)}}}}),
+    el('label',{text:'أو الصق قالباً جاهزاً (JSON)'}),js,
+    el('button',{class:'s',style:'margin-top:6px',text:'استيراد',on:{click:()=>{try{const j=JSON.parse(js.value);Object.assign(TB,{name:j.name||TB.name,kind:j.kind==='general'?'general':'products',freq:['daily','weekly','monthly'].includes(j.freq)?j.freq:'daily',fields:(j.fields||[]).map(f=>({label:String(f.label||''),type:FT.some(x=>x[0]===f.type)?f.type:'text',required:!!f.required,options:Array.isArray(f.options)?f.options.join(','):(f.options||'')}))});render()}catch(e){alert('JSON غير صالح')}}}}),
+    el('div',{class:'r',style:'margin-top:12px'},el('button',{class:'p',text:'حفظ القالب',on:{click:saveTpl}}),el('button',{text:'إلغاء',on:{click:()=>{TB.open=false;render()}}})));
+  return c;
+}
+async function saveTpl(){const fs=TB.fields.filter(f=>f.label.trim());if(!TB.name.trim()||!fs.length)return alert('اسم القالب وحقل واحد على الأقل');
+  const d={projectId:S.pid,name:TB.name.trim(),kind:TB.kind,freq:TB.freq,active:true,fields:fs.map(f=>({label:f.label.trim(),type:f.type,required:!!f.required,options:f.type==='select'?String(f.options||'').split(',').map(x=>x.trim()).filter(Boolean):[]}))};
+  try{if(TB.id){delete d.active;await updateDoc(D('templates',TB.id),d)}else await addDoc(C('templates'),d);TB.open=false;render()}catch(e){err(e)}}
+function repView(){
+  const box=el('div'),c=el('div',{class:'c'});box.append(c);c.append(...picker(),fromDate());
+  const ts=S.templates.filter(t=>t.projectId===S.pid);if(!ts.length){c.append(el('div',{class:'m',text:'لا توجد قوالب لهذا المشروع.'}));return box}
+  if(!ts.find(t=>t.id===RS.t))RS.t=ts[0].id;const t=ts.find(x=>x.id===RS.t);
+  c.append(el('label',{text:'القالب'}),el('select',{on:{change:e=>{RS.t=e.target.value;render()}}},ts.map(x=>{const o=el('option',{value:x.id,text:x.name});if(x.id===RS.t)o.selected=true;return o})),
+    el('div',{style:'height:8px'}),el('input',{placeholder:'🔍 بحث بالفرع أو المنسق',value:RS.q,on:{change:e=>{RS.q=e.target.value;render()}}}));
+  const rp=S.reports.filter(r=>r.templateId===t.id&&(!RS.q||(r.branchName+' '+r.coordName).toLowerCase().includes(RS.q.toLowerCase()))).sort((a,b)=>b.ts-a.ts),rows=[],val=(a,l)=>{const x=(a||[]).find(y=>y.l===l);return x?x.v:''};
+  const head=['التاريخ','المنسق','الفرع',...(t.kind==='products'?['المنتج','العائلة','الكود']:[]),...t.fields.map(f=>f.label)];
+  rp.forEach(r=>{const b=[fmt(r.ts),r.coordName,r.branchName];if(t.kind==='products')(r.rows||[]).forEach(w=>rows.push([...b,w.name,w.family,w.code,...t.fields.map(f=>val(w.vals,f.label))]));else rows.push([...b,...t.fields.map(f=>val(r.answers,f.label))])});
+  c.append(el('div',{class:'r',style:'margin-top:8px'},el('span',{class:'m',text:rp.length+' تقرير · '+rows.length+' سطر'}),el('button',{class:'p',text:'⬇ تصدير Excel (CSV)',on:{click:()=>csv(t.name+'.csv',head,rows)}})));
+  const tb=el('table'),h=el('tr');head.forEach(x=>h.append(el('th',{text:x})));tb.append(h);
+  rows.slice(0,300).forEach(r=>{const tr=el('tr');r.forEach(x=>tr.append(el('td',{text:x==null?'':x})));tb.append(tr)});
+  c.append(el('div',{class:'w',style:'margin-top:8px'},tb));return box;
+}
 /* ---------- Live tracking ---------- */
 let tk=null,lp=0;
 const stopTrack=()=>{clearInterval(tk);tk=null};
@@ -161,7 +240,7 @@ function liveView(){
 /* ---------- Admin: visits report ---------- */
 function visView(){
   const box=el('div'),c=el('div',{class:'c'});box.append(c);c.append(...picker());
-  const vs=S.visits.filter(v=>v.projectId===S.pid).sort((a,b)=>b.startTs-a.startTs);
+  c.append(fromDate());const vs=S.visits.filter(v=>v.projectId===S.pid).sort((a,b)=>b.startTs-a.startTs);
   const dur=v=>v.endTs?Math.round((v.endTs-v.startTs)/60000)+' د':'';
   c.append(el('div',{class:'r',style:'margin-top:8px'},el('span',{class:'m',text:`${vs.length} زيارة · ${vs.filter(v=>v.status==='open').length} مفتوحة`}),el('button',{class:'p',text:'⬇ تصدير Excel (CSV)',on:{click:()=>exp(vs)}})));
   const t=el('table'),h=el('tr');['الدخول','الخروج','المدة','المنسق','الفرع','المنتجات','ملاحظات'].forEach(x=>h.append(el('th',{text:x})));t.append(h);
@@ -185,7 +264,7 @@ function coordView(){
       if(d>b.radius){btn.disabled=false;return alert(`أنت بعيد عن الفرع بحوالي ${Math.round(d)} متر. النطاق المسموح ${b.radius} متر.`)}
       await updateDoc(D('visits',open.id),{status:'closed',endTs:Date.now(),endLat:p.lat,endLng:p.lng,endDist:d,notes:nt.value.trim(),items:rows.map(r=>({name:r.p.name,family:r.p.family||'',code:r.p.code||'',status:r.s.value,qty:r.q.value===''?null:+r.q.value}))})}catch(e){btn.disabled=false;err(e)}});
     box.append(el('div',{class:'c'},el('h2',{text:'زيارة مفتوحة: '+open.branchName}),el('div',{class:'m',text:'بدأت '+fmt(open.startTs)}),
-      rows.map(r=>el('div',{class:'i'},r.p.image?el('img',{src:r.p.image,style:'width:64px;height:64px;object-fit:cover;border-radius:8px'}):'',el('div',{class:'n'},el('div',{text:r.p.name}),el('div',{class:'m',text:`${r.p.family||''} · ${r.p.code||''}`})),el('div',{style:'width:110px'},r.s))),el('label',{text:'ملاحظات'}),nt,btn));
+      rows.map(r=>el('div',{class:'i'},r.p.image?el('img',{src:r.p.image,style:'width:64px;height:64px;object-fit:cover;border-radius:8px'}):'',el('div',{class:'n'},el('div',{text:r.p.name}),el('div',{class:'m',text:`${r.p.family||''} · ${r.p.code||''}`})),el('div',{style:'width:110px'},r.s))),el('label',{text:'ملاحظات'}),nt,btn));box.append(...tplForms(open));
     return box;
   }
   const mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)).sort((a,b)=>(b.day===today)-(a.day===today)||DAYS.indexOf(a.day)-DAYS.indexOf(b.day)||a.order-b.order);
