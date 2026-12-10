@@ -93,7 +93,7 @@ onAuthStateChanged(auth,async u=>{
   if(!S.admin){const s=await getDoc(D('users',u.uid));if(!s.exists()){$('#app').textContent='حسابك غير مفعّل. تواصل مع المدير.';return}if(s.data().active===false){await signOut(auth);$('#app').textContent='تم إيقاف حسابك. تواصل مع المدير.';return}S.me={id:u.uid,...s.data()}}
   if(S.admin)['projects','products','branches','templates','routes'].forEach(n=>sub(n));
   if(S.admin){subRange();sub('users');sub('creds');sub('live')}else{sub('visits',query(C('visits'),where('coordUid','==',u.uid)));sub('reports',query(C('reports'),where('coordUid','==',u.uid)));sub('plans',query(C('plans'),where('coordUid','==',u.uid)));sub('routes',query(C('routes'),where('coordUids','array-contains',u.uid)));subCoord();startTrack()}
-  render();
+  render();if(S.admin)openHashPhoto();
 });
 function login(){
   const a=$('#app');a.className='';a.textContent='';
@@ -444,18 +444,23 @@ function editCoord(u){
 const V={day:ymd(),q:''};
 async function expOOS(vs){
   const br=Object.fromEntries(S.branches.map(b=>[b.id,b])),pj=Object.fromEntries(S.projects.map(p=>[p.id,p])),prod=(v,i)=>S.products.find(p=>p.projectId===v.projectId&&((i.code&&p.code===i.code)||p.name===i.name))||{};
-  const head=['Date','Time','Rep','Client','Teams','Client Code','Client Local Name','Chain','Channel','Region','City','Category','Product','SKU','Barcode','Brand','MSL','Company','Photos','Media','Available','Unavailable','Snapshot%','Unavailable%'],p2=n=>String(n).padStart(2,'0'),rows=[];
+  const head=['Date','Time','Rep','Client','Teams','Client Code','Client Local Name','Chain','Channel','Region','City','Category','Product','SKU','Barcode','Brand','MSL','Company','Photos','Media','Available','Unavailable','Snapshot%','Unavailable%','Facade Photo','Before Photo','After Photo'],p2=n=>String(n).padStart(2,'0'),rows=[];
   vs.filter(v=>v.status==='closed').sort((a,b)=>(a.endTs||0)-(b.endTs||0)).forEach(v=>{const b=br[v.branchId]||{},t=new Date(v.endTs||v.startTs),d=t.getFullYear()+'-'+p2(t.getMonth()+1)+'-'+p2(t.getDate()),tm=p2(t.getHours())+':'+p2(t.getMinutes())+':'+p2(t.getSeconds());
     (v.items||[]).forEach(i=>{const p=prod(v,i),av=i.status==='متوفر',cat=p.category||i.family||'';
-      rows.push([d,tm,v.coordName,b.conc||((b.chainEn||b.chain||'')+'_'+(b.name||v.branchName)),'',b.code||'','',b.chainEn||b.chain||'',b.classification||'',b.area||'',b.gov||'',cat,i.name,i.code||'',p.barcode||'',p.brand||'',p.msl||cat,(pj[v.projectId]||{}).company||'',Object.values(v.photoUrls||{}).join(' | '),'',av?1:0,av?0:1,av?'100%':'0%',av?'0%':'100%'])})});
+      rows.push([d,tm,v.coordName,b.conc||((b.chainEn||b.chain||'')+'_'+(b.name||v.branchName)),'',b.code||'','',b.chainEn||b.chain||'',b.classification||'',b.area||'',b.gov||'',cat,i.name,i.code||'',p.barcode||'',p.brand||'',p.msl||cat,(pj[v.projectId]||{}).company||'',Object.values(v.photoUrls||{}).join(' | '),'',av?1:0,av?0:1,av?'100%':'0%',av?'0%':'100%',plk(v,'facade'),plk(v,'before'),plk(v,'after')])})});
   if(!rows.length)return toast('لا توجد زيارات مقفولة في الفلتر الحالي');
   const name='Out_of_Stock_'+(V.day||ymd())+'.xlsx';
-  try{await loadX();const ws=XLSX.utils.aoa_to_sheet([head,...rows]);ws['!cols']=[10,9,26,28,8,10,14,16,8,14,12,12,34,6,10,14,12,10,8,8,10,12,10,12].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');XLSX.writeFile(wb,name)}
+  try{await loadX();const ws=XLSX.utils.aoa_to_sheet([head,...rows]);rows.forEach((r,i)=>[24,25,26].forEach(c=>{if(r[c])ws[XLSX.utils.encode_cell({r:i+1,c})]={t:'s',v:'عرض',l:{Target:r[c]}}}));ws['!cols']=[10,9,26,28,8,10,14,16,8,14,12,12,34,6,10,14,12,10,8,8,10,12,10,12,12,12,12].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');XLSX.writeFile(wb,name)}
   catch(e){csv(name.replace('.xlsx','.csv'),head,rows);toast('تعذّر تحميل مكتبة Excel، نزّلت CSV بدلاً منه')}
 }
 /* ---------- Visit photos ---------- */
 const PHS=['facade','before','after'],PHN={facade:'واجهة الفرع',before:'قبل التنسيق',after:'بعد التنسيق'},PH={},PHL={},SEL={};
 const CLD={cloud:'',preset:''}; /* اختياري: لو اتملّت بيانات Cloudinary الصور بتترفع هناك بدل Firestore */
+const plk=(v,k)=>{const u=(v.photoUrls||{})[k];if(u)return u;return (v.photos||[]).includes(k)?location.origin+location.pathname+'#photo='+v.id+'_'+k:''};
+async function openHashPhoto(){const m=location.hash.match(/^#photo=(.+)$/);if(!m||!S.admin)return;const id=decodeURIComponent(m[1]),box=el('div',{},el('div',{class:'m',text:'جارِ التحميل…'}));openDrawer('صورة الزيارة',box);
+  try{const sn=await getDoc(D('photos',id));box.textContent='';if(!sn.exists()){box.append(empty('الصورة غير موجودة.'));return}const d=sn.data();
+    box.append(el('div',{class:'m',text:(PHN[d.slot]||'')+' · '+(d.branchName||'')+' · '+(d.coordName||'')+' · '+fmt(d.ts)}),el('img',{src:d.url||d.data,style:'width:100%;border-radius:10px;margin-top:8px'}))}catch(e){box.textContent='';box.append(empty('تعذّر تحميل الصورة.'))}}
+addEventListener('hashchange',openHashPhoto);
 function repPhotoCard(open){const o=document.getElementById('phc');if(o)o.replaceWith(photoCard(open))}
 async function loadPh(id){if(PHL[id])return;PHL[id]=1;let ch=false;for(const k of PHS){if(PH[id+'_'+k])continue;try{const sn=await getDoc(D('photos',id+'_'+k));if(sn.exists()){const d=sn.data();PH[id+'_'+k]={src:d.url||d.data,url:d.url||''};ch=true}}catch(e){}}if(ch)repPhotoCard(S.visits.find(v=>v.id===id)||{id})}
 async function sendPh(open,slot,file,st){
@@ -508,8 +513,8 @@ function visView(){
   c.append(vs.length?el('div',{class:'w',style:'margin-top:8px'},t):empty('لا توجد زيارات بهذا الفلتر. جرّب «كل الفترة».'));return box;
 }
 function exp(vs){
-  const q=x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"',L=[['الدخول','الخروج','المدة (د)','المنسق','الفرع','المنتج','العائلة','الكود','الحالة','الكمية','ملاحظات','مسافة الدخول (م)','مسافة الخروج (م)'].map(q).join(',')];
-  vs.forEach(v=>(v.items&&v.items.length?v.items:[{}]).forEach(i=>L.push([fmt(v.startTs),fmt(v.endTs),v.endTs?Math.round((v.endTs-v.startTs)/60000):'',v.coordName,v.branchName,i.name,i.family,i.code,i.status,i.qty,v.notes,Math.round(v.startDist||0),Math.round(v.endDist||0)].map(q).join(','))));
+  const q=x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"',L=[['الدخول','الخروج','المدة (د)','المنسق','الفرع','المنتج','العائلة','الكود','الحالة','الكمية','ملاحظات','مسافة الدخول (م)','مسافة الخروج (م)','صورة الواجهة','صورة قبل التنسيق','صورة بعد التنسيق'].map(q).join(',')];
+  vs.forEach(v=>(v.items&&v.items.length?v.items:[{}]).forEach(i=>L.push([fmt(v.startTs),fmt(v.endTs),v.endTs?Math.round((v.endTs-v.startTs)/60000):'',v.coordName,v.branchName,i.name,i.family,i.code,i.status,i.qty,v.notes,Math.round(v.startDist||0),Math.round(v.endDist||0),plk(v,'facade'),plk(v,'before'),plk(v,'after')].map(q).join(','))));
   const a=el('a',{href:URL.createObjectURL(new Blob(['\ufeff'+L.join('\r\n')],{type:'text/csv'})),download:'visits.csv'});a.click();
 }
 /* ---------- Coordinator ---------- */
