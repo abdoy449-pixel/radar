@@ -73,7 +73,7 @@ const S={projects:[],products:[],branches:[],visits:[],users:[],creds:[],live:[]
 const DAYS=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'],ST=['متوفر','غير متوفر'];
 const GOV=['القاهرة','الجيزة','الإسكندرية','القليوبية','الشرقية','الدقهلية','الغربية','المنوفية','البحيرة','كفر الشيخ','دمياط','بورسعيد','الإسماعيلية','السويس','شمال سيناء','جنوب سيناء','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح'];
 const bl=b=>`${b.chain?b.chain+' - ':''}${b.name}${b.gov?' ('+b.gov+')':''}`;
-const shrink=f=>new Promise((ok,no)=>{const i=new Image,u=URL.createObjectURL(f);i.onload=()=>{const k=Math.min(1,500/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.7))};i.onerror=()=>no(new Error('صورة غير صالحة'));i.src=u});
+const shrink=(f,mx=500,q=.7,label)=>new Promise((ok,no)=>{const i=new Image,u=URL.createObjectURL(f);i.onload=()=>{const k=Math.min(1,mx/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);const x=c.getContext('2d');x.drawImage(i,0,0,c.width,c.height);if(label){const h=Math.max(16,Math.round(c.width/30));x.fillStyle='rgba(0,0,0,.55)';x.fillRect(0,c.height-h-10,c.width,h+10);x.fillStyle='#fff';x.font=Math.round(h*.8)+'px Cairo,Arial,sans-serif';x.textBaseline='middle';x.direction='rtl';x.textAlign='right';x.fillText(label,c.width-8,c.height-(h+10)/2)}URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',q))};i.onerror=()=>no(new Error('صورة غير صالحة'));i.src=u});
 const C=n=>collection(db,n),D=(n,i)=>doc(db,n,i);
 const byP=a=>a.filter(x=>x.projectId===S.pid);
 const fmt=t=>t?new Date(t).toLocaleString('ar-EG'):'';
@@ -447,12 +447,34 @@ async function expOOS(vs){
   const head=['Date','Time','Rep','Client','Teams','Client Code','Client Local Name','Chain','Channel','Region','City','Category','Product','SKU','Barcode','Brand','MSL','Company','Photos','Media','Available','Unavailable','Snapshot%','Unavailable%'],p2=n=>String(n).padStart(2,'0'),rows=[];
   vs.filter(v=>v.status==='closed').sort((a,b)=>(a.endTs||0)-(b.endTs||0)).forEach(v=>{const b=br[v.branchId]||{},t=new Date(v.endTs||v.startTs),d=t.getFullYear()+'-'+p2(t.getMonth()+1)+'-'+p2(t.getDate()),tm=p2(t.getHours())+':'+p2(t.getMinutes())+':'+p2(t.getSeconds());
     (v.items||[]).forEach(i=>{const p=prod(v,i),av=i.status==='متوفر',cat=p.category||i.family||'';
-      rows.push([d,tm,v.coordName,b.conc||((b.chainEn||b.chain||'')+'_'+(b.name||v.branchName)),'',b.code||'','',b.chainEn||b.chain||'',b.classification||'',b.area||'',b.gov||'',cat,i.name,i.code||'',p.barcode||'',p.brand||'',p.msl||cat,(pj[v.projectId]||{}).company||'','','',av?1:0,av?0:1,av?'100%':'0%',av?'0%':'100%'])})});
+      rows.push([d,tm,v.coordName,b.conc||((b.chainEn||b.chain||'')+'_'+(b.name||v.branchName)),'',b.code||'','',b.chainEn||b.chain||'',b.classification||'',b.area||'',b.gov||'',cat,i.name,i.code||'',p.barcode||'',p.brand||'',p.msl||cat,(pj[v.projectId]||{}).company||'',Object.values(v.photoUrls||{}).join(' | '),'',av?1:0,av?0:1,av?'100%':'0%',av?'0%':'100%'])})});
   if(!rows.length)return toast('لا توجد زيارات مقفولة في الفلتر الحالي');
   const name='Out_of_Stock_'+(V.day||ymd())+'.xlsx';
   try{await loadX();const ws=XLSX.utils.aoa_to_sheet([head,...rows]);ws['!cols']=[10,9,26,28,8,10,14,16,8,14,12,12,34,6,10,14,12,10,8,8,10,12,10,12].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');XLSX.writeFile(wb,name)}
   catch(e){csv(name.replace('.xlsx','.csv'),head,rows);toast('تعذّر تحميل مكتبة Excel، نزّلت CSV بدلاً منه')}
 }
+/* ---------- Visit photos ---------- */
+const PHS=['facade','before','after'],PHN={facade:'واجهة الفرع',before:'قبل التنسيق',after:'بعد التنسيق'},PH={},PHL={},SEL={};
+const CLD={cloud:'',preset:''}; /* اختياري: لو اتملّت بيانات Cloudinary الصور بتترفع هناك بدل Firestore */
+function repPhotoCard(open){const o=document.getElementById('phc');if(o)o.replaceWith(photoCard(open))}
+async function loadPh(id){if(PHL[id])return;PHL[id]=1;let ch=false;for(const k of PHS){if(PH[id+'_'+k])continue;try{const sn=await getDoc(D('photos',id+'_'+k));if(sn.exists()){const d=sn.data();PH[id+'_'+k]={src:d.url||d.data,url:d.url||''};ch=true}}catch(e){}}if(ch)repPhotoCard(S.visits.find(v=>v.id===id)||{id})}
+async function sendPh(open,slot,file,st){
+  try{st.textContent='جارِ الرفع…';const label=new Date().toLocaleString('ar-EG')+' · '+open.branchName+' · '+S.me.name,data=await shrink(file,720,.55,label);let url='';
+    if(CLD.cloud){const fd=new FormData();fd.append('file',data);fd.append('upload_preset',CLD.preset);const r=await fetch('https://api.cloudinary.com/v1_1/'+CLD.cloud+'/image/upload',{method:'POST',body:fd}),j=await r.json();if(!j.secure_url)throw new Error('تعذّر رفع الصورة');url=j.secure_url}
+    await setDoc(D('photos',open.id+'_'+slot),{visitId:open.id,slot,coordUid:S.me.id,coordName:S.me.name,branchId:open.branchId,branchName:open.branchName,projectId:open.projectId,ts:Date.now(),...(url?{url}:{data})});
+    PH[open.id+'_'+slot]={src:url||data,url};repPhotoCard(open)}catch(e){toast('تعذّر رفع الصورة: '+(e.message||e));repPhotoCard(open)}}
+function photoCard(open){
+  loadPh(open.id);
+  const c=el('div',{id:'phc',style:'border:1px solid var(--b);border-radius:12px;padding:10px;margin:10px 0'},el('b',{text:'📷 صور الزيارة (مطلوبة)'}),el('div',{class:'m',text:'صوّر واجهة الفرع وحالة الرف قبل التنسيق أول ما تدخل، وصوّر بعد التنسيق قبل ما تقفل الزيارة.'}));
+  const g=el('div',{style:'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px'});
+  PHS.forEach(k=>{const ph=PH[open.id+'_'+k],st=el('div',{class:'m',style:'text-align:center;font-size:12px',text:ph?'✅ '+PHN[k]:PHN[k]}),
+    inp=el('input',{type:'file',accept:'image/*',capture:'environment',style:'display:none',on:{change:e=>{const f=e.target.files[0];if(f)sendPh(open,k,f,st)}}});
+    g.append(el('div',{},ph?el('img',{src:ph.src,style:'width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px'}):el('div',{style:'width:100%;aspect-ratio:1;border:2px dashed var(--b);border-radius:10px;display:grid;place-items:center;color:var(--m);font-size:26px',text:'📷'}),st,inp,el('button',{class:'s'+(ph?'':' p'),style:'width:100%;margin-top:4px',text:ph?'إعادة':'التقاط',on:{click:()=>inp.click()}})))});
+  c.append(g);return c}
+async function showPhotos(v){const box=el('div',{},el('div',{class:'m',text:'جارِ التحميل…'}));openDrawer('صور الزيارة · '+v.branchName,box);const out=[];
+  for(const k of PHS){try{const sn=await getDoc(D('photos',v.id+'_'+k));if(sn.exists()){const d=sn.data();out.push([k,d.url||d.data,d.ts])}}catch(e){}}
+  box.textContent='';if(!out.length){box.append(empty('لا توجد صور لهذه الزيارة.'));return}
+  out.forEach(([k,src,ts])=>box.append(el('div',{style:'margin-bottom:12px'},el('div',{class:'m',text:PHN[k]+' · '+fmt(ts)}),el('img',{src,style:'width:100%;border-radius:10px'}))))}
 /* ---------- Live tracking ---------- */
 let tk=null,lp=0;
 const stopTrack=()=>{clearInterval(tk);tk=null};
@@ -481,8 +503,8 @@ function visView(){
   const vs=S.visits.filter(v=>v.projectId===S.pid&&(!V.day||ymd(v.startTs)===V.day)&&(!V.q||(v.coordName+' '+v.branchName).toLowerCase().includes(V.q.toLowerCase()))).sort((a,b)=>b.startTs-a.startTs);
   const dur=v=>v.endTs?Math.round((v.endTs-v.startTs)/60000)+' د':'';
   c.append(el('div',{class:'r',style:'margin-top:8px'},el('span',{class:'m',text:`${vs.length} زيارة · ${vs.filter(v=>v.status==='open').length} مفتوحة`}),el('button',{class:'p',text:'⬇ تقرير Out of Stock (Excel)',on:{click:()=>expOOS(vs)}}),el('button',{class:'s',text:'⬇ تفصيلي CSV',on:{click:()=>exp(vs)}})));
-  const t=el('table'),h=el('tr');['الدخول','الخروج','المدة','المنسق','الفرع','المنتجات','ملاحظات','الحالة'].forEach(x=>h.append(el('th',{text:x})));t.append(h);
-  vs.slice(0,200).forEach(v=>{const r=el('tr');[fmt(v.startTs),fmt(v.endTs),dur(v),v.coordName,v.branchName,(v.items||[]).map(i=>`${i.name}:${i.status}${i.qty!=null?'('+i.qty+')':''}`).join(' | '),v.notes||'',v.status==='open'?'مفتوحة':'مقفولة'].forEach(x=>r.append(el('td',{text:x})));t.append(r)});
+  const t=el('table'),h=el('tr');['الدخول','الخروج','المدة','المنسق','الفرع','المنتجات','ملاحظات','الحالة','الصور'].forEach(x=>h.append(el('th',{text:x})));t.append(h);
+  vs.slice(0,200).forEach(v=>{const r=el('tr');[fmt(v.startTs),fmt(v.endTs),dur(v),v.coordName,v.branchName,(v.items||[]).map(i=>`${i.name}:${i.status}${i.qty!=null?'('+i.qty+')':''}`).join(' | '),v.notes||'',v.status==='open'?'مفتوحة':'مقفولة'].forEach(x=>r.append(el('td',{text:x})));r.append(el('td',{},(v.photos||[]).length?el('button',{class:'s',text:'الصور ('+v.photos.length+')',on:{click:()=>showPhotos(v)}}):'—'));t.append(r)});
   c.append(vs.length?el('div',{class:'w',style:'margin-top:8px'},t):empty('لا توجد زيارات بهذا الفلتر. جرّب «كل الفترة».'));return box;
 }
 function exp(vs){
@@ -497,14 +519,15 @@ function coordView(){
   if(open){
     const b=S.branches.find(x=>x.id===open.branchId)||{},prs=S.products.filter(p=>p.projectId===open.projectId);
     const rows=prs.map(p=>({p,s:el('select',{on:{change:e=>{const n=e.target.closest('.i');if(n)n.classList.remove('miss')}}},el('option',{value:'',text:'— اختر —'}),ST.map(s=>el('option',{text:s}))),q:el('input',{type:'number',min:'0',placeholder:'كمية'})}));
+    rows.forEach(r=>{const sv=(SEL[open.id]||{})[r.p.id];if(sv)r.s.value=sv;r.s.addEventListener('change',()=>{(SEL[open.id]=SEL[open.id]||{})[r.p.id]=r.s.value})});
     rows.forEach(r=>{r.node=el('div',{class:'i'},r.p.image?el('img',{src:r.p.image,style:'width:64px;height:64px;object-fit:cover;border-radius:8px'}):'',el('div',{class:'n'},el('div',{text:r.p.name}),el('div',{class:'m',text:`${r.p.family||''} · ${r.p.code||''}`})),el('div',{style:'width:130px'},r.s))});
     const tm=el('div',{class:'tm',text:hms(Date.now()-open.startTs)});clearInterval(TMR);TMR=setInterval(()=>{if(!tm.isConnected){clearInterval(TMR);return}tm.textContent=hms(Date.now()-open.startTs)},1000);
-    const nt=el('textarea',{rows:'2',placeholder:'ملاحظات التقرير'}),btn=el('button',{class:'p',style:'width:100%;margin-top:12px',text:'إنهاء الزيارة وإرسال التقرير'});
-    btn.addEventListener('click',async()=>{const ms=rows.filter(r=>!r.s.value);rows.forEach(r=>r.node.classList.toggle('miss',!r.s.value));if(ms.length){ms[0].node.scrollIntoView({behavior:'smooth',block:'center'});return toast('لازم تحدد حالة كل منتج (متوفر / غير متوفر). فاضل '+ms.length+' منتج.')}btn.disabled=true;try{const p=await pos(),d=dist(p.lat,p.lng,b.lat,b.lng);
+    const nt=el('textarea',{rows:'2',placeholder:'ملاحظات التقرير'}),btn=el('button',{class:'p',style:'width:100%;margin-top:12px',text:'إنهاء الزيارة وإرسال التقرير'});nt.value=SEL[open.id+'_n']||'';nt.addEventListener('input',()=>SEL[open.id+'_n']=nt.value);
+    btn.addEventListener('click',async()=>{const ms=rows.filter(r=>!r.s.value);rows.forEach(r=>r.node.classList.toggle('miss',!r.s.value));if(ms.length){ms[0].node.scrollIntoView({behavior:'smooth',block:'center'});return toast('لازم تحدد حالة كل منتج (متوفر / غير متوفر). فاضل '+ms.length+' منتج.')}const mph=PHS.filter(k=>!PH[open.id+'_'+k]);if(mph.length){const pc=document.getElementById('phc');if(pc)pc.scrollIntoView({behavior:'smooth',block:'center'});return toast('لازم تصوّر: '+mph.map(k=>PHN[k]).join('، '))}btn.disabled=true;try{const p=await pos(),d=dist(p.lat,p.lng,b.lat,b.lng);
       if(d>b.radius){btn.disabled=false;return toast(`أنت بعيد عن الفرع بحوالي ${Math.round(d)} متر. النطاق المسموح ${b.radius} متر.`)}
-      await updateDoc(D('visits',open.id),{status:'closed',endTs:Date.now(),endLat:p.lat,endLng:p.lng,endDist:d,notes:nt.value.trim(),items:rows.map(r=>({name:r.p.name,family:r.p.family||'',code:r.p.code||'',status:r.s.value,qty:r.q.value===''?null:+r.q.value}))})}catch(e){btn.disabled=false;err(e)}});
+      await updateDoc(D('visits',open.id),{status:'closed',endTs:Date.now(),endLat:p.lat,endLng:p.lng,endDist:d,notes:nt.value.trim(),photos:PHS.filter(k=>PH[open.id+'_'+k]),photoUrls:Object.fromEntries(PHS.filter(k=>PH[open.id+'_'+k]&&PH[open.id+'_'+k].url).map(k=>[k,PH[open.id+'_'+k].url])),items:rows.map(r=>({name:r.p.name,family:r.p.family||'',code:r.p.code||'',status:r.s.value,qty:r.q.value===''?null:+r.q.value}))})}catch(e){btn.disabled=false;err(e)}});
     box.append(el('div',{class:'c'},el('h2',{text:'زيارة مفتوحة: '+open.branchName}),el('div',{class:'m',text:'بدأت '+fmt(open.startTs)}),tm,el('div',{class:'note',text:'⏱ المؤقت بيحسب وقتك في الفرع من لحظة فتح الزيارة. حدّد حالة كل المنتجات، وأنهِ الزيارة قبل ما تخرج من الفرع.'}),
-      rows.map(r=>r.node),el('label',{text:'ملاحظات'}),nt,btn));box.append(...tplForms(open));
+      photoCard(open),rows.map(r=>r.node),el('label',{text:'ملاحظات'}),nt,btn));box.append(...tplForms(open));
     return box;
   }
   const td=ymd(),plan=S.plans.find(p=>p.date===td),pl=plan?plan.branchIds:routeIds(),doneT=id=>S.visits.some(v=>v.branchId===id&&ymd(v.startTs)===td),
