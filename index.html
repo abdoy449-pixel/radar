@@ -456,8 +456,8 @@ async function expOOS(vs){
 /* ---------- Visit photos ---------- */
 const PHS=['facade','before','after'],PHN={facade:'واجهة الفرع',before:'قبل التنسيق',after:'بعد التنسيق'},PH={},PHL={},SEL={};
 const CLD={cloud:'',preset:''}; /* اختياري: لو اتملّت بيانات Cloudinary الصور بتترفع هناك بدل Firestore */
-const plk=(v,k)=>{const u=(v.photoUrls||{})[k];if(u)return u;return (v.photos||[]).includes(k)?location.origin+location.pathname+'#photo='+v.id+'_'+k:''};
-async function openHashPhoto(){const m=location.hash.match(/^#photo=(.+)$/);if(!m||!S.admin)return;const id=decodeURIComponent(m[1]),box=el('div',{},el('div',{class:'m',text:'جارِ التحميل…'}));openDrawer('صورة الزيارة',box);
+const plk=(v,k)=>{const u=(v.photoUrls||{})[k];if(u)return u;return (v.photos||[]).includes(k)?location.origin+location.pathname+'?photo='+v.id+'_'+k:''};
+async function openHashPhoto(){const qp=new URLSearchParams(location.search).get('photo'),hm=location.hash.match(/^#photo=(.+)$/),id=qp||(hm?decodeURIComponent(hm[1]):'');if(!id||!S.admin)return;history.replaceState(null,'',location.pathname);const box=el('div',{},el('div',{class:'m',text:'جارِ التحميل…'}));openDrawer('صورة الزيارة',box);
   try{const sn=await getDoc(D('photos',id));box.textContent='';if(!sn.exists()){box.append(empty('الصورة غير موجودة.'));return}const d=sn.data();
     box.append(el('div',{class:'m',text:(PHN[d.slot]||'')+' · '+(d.branchName||'')+' · '+(d.coordName||'')+' · '+fmt(d.ts)}),el('img',{src:d.url||d.data,style:'width:100%;border-radius:10px;margin-top:8px'}))}catch(e){box.textContent='';box.append(empty('تعذّر تحميل الصورة.'))}}
 addEventListener('hashchange',openHashPhoto);
