@@ -117,13 +117,14 @@ function projView(){
   const box=el('div'),np=el('input',{placeholder:'اسم المشروع'});
   box.append(el('div',{class:'c'},el('h2',{text:'مشروع جديد'}),el('div',{class:'r'},np,el('button',{class:'p',text:'إضافة',on:{click:async()=>{if(np.value.trim()){const r=await addDoc(C('projects'),{name:np.value.trim()});S.pid=r.id;np.value=''}}}}))));
   if(!S.projects.length)return box;
-  const pc=el('div',{class:'c'},el('div',{class:'m',text:'المشروع الحالي: '+((S.projects.find(p=>p.id===S.pid)||{}).name||'—')}));
+  const co=el('input',{placeholder:'اسم الشركة (Company) في تقرير Out of Stock',value:(S.projects.find(p=>p.id===S.pid)||{}).company||''});
+  const pc=el('div',{class:'c'},el('div',{class:'m',text:'المشروع الحالي: '+((S.projects.find(p=>p.id===S.pid)||{}).name||'—')}),el('div',{class:'r',style:'margin-top:8px'},co,el('button',{class:'s',text:'حفظ الشركة',on:{click:()=>updateDoc(D('projects',S.pid),{company:co.value.trim()}).then(()=>toast('تم الحفظ')).catch(err)}})));
   pc.append(el('button',{class:'d s',style:'margin-top:8px',text:'حذف المشروع وفروعه ومنتجاته',on:{click:async()=>{if(!await confirmBox('تأكيد الحذف؟'))return;for(const n of['products','branches'])for(const x of byP(S[n]))await deleteDoc(D(n,x.id));await deleteDoc(D('projects',S.pid))}}}));box.append(pc);box.append(importCard());
-  const pn=el('input',{placeholder:'اسم المنتج'}),pfm=el('input',{placeholder:'عائلة المنتج',list:'fams'}),pcd=el('input',{placeholder:'كود المنتج',dir:'ltr'}),pim=el('input',{type:'file',accept:'image/*'}),
+  const pn=el('input',{placeholder:'اسم المنتج'}),pfm=el('input',{placeholder:'عائلة المنتج',list:'fams'}),pcd=el('input',{placeholder:'كود المنتج',dir:'ltr'}),pct=el('input',{placeholder:'التصنيف (Category)'}),pbr=el('input',{placeholder:'البراند (Brand)'}),pbc=el('input',{placeholder:'الباركود',dir:'ltr'}),pim=el('input',{type:'file',accept:'image/*'}),
     fl=el('datalist',{id:'fams'},[...new Set(S.products.map(x=>x.family).filter(Boolean))].map(x=>el('option',{value:x}))),pb=el('button',{class:'p',style:'margin-top:8px',text:'إضافة المنتج'});
   pb.addEventListener('click',async()=>{if(!pn.value.trim()||!pcd.value.trim())return toast('اسم المنتج وكوده مطلوبين');pb.disabled=true;
-    try{const im=pim.files[0]?await shrink(pim.files[0]):'';await addDoc(C('products'),{projectId:S.pid,name:pn.value.trim(),family:pfm.value.trim(),code:pcd.value.trim(),image:im});pn.value=pcd.value=pim.value=''}catch(e){toast('تعذّر الحفظ: '+(e.message||e))}pb.disabled=false});
-  const pcard=el('div',{class:'c'},el('h2',{text:'المنتجات'}),pn,el('div',{class:'r',style:'margin-top:8px'},pfm,pcd),fl,el('label',{text:'صورة تعريفية للمنتج'}),pim,pb);
+    try{const im=pim.files[0]?await shrink(pim.files[0]):'';await addDoc(C('products'),{projectId:S.pid,name:pn.value.trim(),family:pfm.value.trim(),code:pcd.value.trim(),category:pct.value.trim(),brand:pbr.value.trim(),barcode:pbc.value.trim(),image:im});pn.value=pcd.value=pct.value=pbr.value=pbc.value=pim.value=''}catch(e){toast('تعذّر الحفظ: '+(e.message||e))}pb.disabled=false});
+  const pcard=el('div',{class:'c'},el('h2',{text:'المنتجات'}),pn,el('div',{class:'r',style:'margin-top:8px'},pfm,pcd),el('div',{class:'r',style:'margin-top:8px'},pct,pbr,pbc),fl,el('label',{text:'صورة تعريفية للمنتج'}),pim,pb);
   byP(S.products).forEach(p=>{pcard.append(el('div',{class:'i'},p.image?el('img',{src:p.image,style:'width:48px;height:48px;object-fit:cover;border-radius:8px'}):'',el('div',{class:'n'},el('div',{text:p.name}),el('div',{class:'m',text:`${p.family||''} · ${p.code||''}`})),
     el('button',{class:'s',text:'✏️',on:{click:()=>openDrawer('تعديل منتج',editProd(p))}}),el('button',{class:'d s',text:'حذف',on:{click:()=>deleteDoc(D('products',p.id))}})));});
   if(!byP(S.products).length)pcard.append(empty('لا توجد منتجات بعد. أضف منتجاً أو استورد من Excel.'));box.append(pcard);
@@ -332,9 +333,9 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 const ED={b:null,p:null},IM={kind:'',pid:'',rows:[],dup:0,nopos:0,bad:[]};
 const nz=h=>String(h).trim().toLowerCase().replace(/\s+/g,''),pickv=(r,names)=>{for(const k of Object.keys(r))if(names.includes(nz(k)))return r[k];return ''};
 const BN={chain:['chains_ar','السلسلة','سلسلة','chain'],chainEn:['chains'],name:['الفرع','اسمالفرع','فرع','branch','name','branchname'],gov:['المحافظة','محافظة','gov','governorate'],lat:['خطالعرض','lat','latitude'],lng:['خطالطول','lng','lon','longitude'],radius:['النطاق','radius'],day:['اليوم','day'],order:['الترتيب','order'],code:['code','كود','الكود','كودالفرع'],cls:['classification'],conc:['conc'],street:['street','الشارع','العنوان'],area:['area','المنطقة'],merchCode:['merchandiserscode','كودالمندوب'],merchName:['merchandisersnamear','اسمالمندوب'],title:['title']};
-const PN={name:['المنتج','اسمالمنتج','منتج','name','product'],family:['العائلة','عائلةالمنتج','family'],code:['الكود','كودالمنتج','code']};
+const PN={name:['المنتج','اسمالمنتج','منتج','name','product'],family:['العائلة','عائلةالمنتج','family'],code:['الكود','كودالمنتج','code'],category:['category','التصنيف','الفئة'],brand:['brand','البراند','الماركة'],barcode:['barcode','الباركود'],msl:['msl']};
 const num=v=>v===''||v==null?null:(isNaN(+v)?NaN:+v),bk=x=>[x.chain,x.name,x.gov].map(v=>String(v||'').trim().toLowerCase()).join('|');
-async function dlTemplate(kind){await loadX();const rows=kind==='branches'?[['السلسلة','الفرع','المحافظة','خط العرض','خط الطول','النطاق','اليوم','الترتيب'],['كارفور','المعادي','القاهرة',29.9602,31.2569,100,'السبت',1]]:[['المنتج','العائلة','الكود'],['منتج تجريبي','عائلة 1','P001']];
+async function dlTemplate(kind){await loadX();const rows=kind==='branches'?[['السلسلة','الفرع','المحافظة','خط العرض','خط الطول','النطاق','اليوم','الترتيب'],['كارفور','المعادي','القاهرة',29.9602,31.2569,100,'السبت',1]]:[['المنتج','العائلة','الكود','التصنيف','البراند','الباركود'],['منتج تجريبي','عائلة 1','P001','Mondelez','Cadbury','']];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Sheet1');XLSX.writeFile(wb,kind+'_template.xlsx')}
 async function readFile(file,kind){
   await loadX();const wb=XLSX.read(await file.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}),out=[],bad=[],groups={};let dup=0,nopos=0;
@@ -347,7 +348,7 @@ async function readFile(file,kind){
       if(id)dup++;else{id=doc(C('branches')).id;seen.set(k,id);if(la==null||lo==null){o.lat=o.lng=null;nopos++}o._id=id;out.push(o)}
       if(o.merchCode)(groups[o.merchCode]=groups[o.merchCode]||{name:o.merchName,title:o.title,ids:[]}).ids.push(id)}
     else{const name=String(pickv(r,PN.name)).trim();if(!name){bad.push(at+': اسم المنتج ناقص');return}
-      const o={name,family:String(pickv(r,PN.family)).trim(),code:String(pickv(r,PN.code)).trim(),image:''},k=String(o.code||o.name).toLowerCase();if(seen.has(k)){dup++;return}seen.set(k,1);out.push(o)}});
+      const o={name,family:String(pickv(r,PN.family)).trim(),code:String(pickv(r,PN.code)).trim(),category:String(pickv(r,PN.category)).trim(),brand:String(pickv(r,PN.brand)).trim(),barcode:String(pickv(r,PN.barcode)).trim(),msl:String(pickv(r,PN.msl)).trim(),image:''},k=String(o.code||o.name).toLowerCase();if(seen.has(k)){dup++;return}seen.set(k,1);out.push(o)}});
   const rts=Object.entries(groups).map(([code,gp])=>({merchCode:code,name:'مندوب '+code+(gp.name?' - '+gp.name:''),kind:gp.title,ids:[...new Set(gp.ids)],exists:S.routes.some(x=>x.projectId===S.pid&&x.merchCode===code),coordUids:S.users.filter(u=>String(u.code||'')===code).map(u=>u.id)}));
   Object.assign(IM,{kind,pid:S.pid,rows:out,dup,nopos,bad,rts,days:[]});render();
 }
@@ -384,9 +385,9 @@ function editBranch(b){
       try{await updateDoc(D('branches',b.id),{chain:chain.value.trim(),name:name.value.trim(),gov:gov.value,lat:la,lng:lo,radius:+radius.value||100,day:day.value,order:+order.value||0});closeDrawer();toast('تم الحفظ')}catch(e){err(e)}}}}));
 }
 function editProd(p){
-  const nm=el('input',{value:p.name||'',placeholder:'الاسم'}),fm=el('input',{value:p.family||'',placeholder:'العائلة'}),cd=el('input',{value:p.code||'',placeholder:'الكود',dir:'ltr'}),im=el('input',{type:'file',accept:'image/*'});
-  return el('div',{class:'c',style:'background:var(--bg)'},nm,el('div',{class:'r',style:'margin-top:6px'},fm,cd),el('label',{text:'استبدال الصورة (اختياري)'}),im,
-    el('button',{class:'p',style:'margin-top:8px',text:'حفظ',on:{click:async()=>{if(!nm.value.trim())return toast('الاسم مطلوب');try{const d={name:nm.value.trim(),family:fm.value.trim(),code:cd.value.trim()};if(im.files[0])d.image=await shrink(im.files[0]);await updateDoc(D('products',p.id),d);closeDrawer();toast('تم الحفظ')}catch(e){err(e)}}}}));
+  const nm=el('input',{value:p.name||'',placeholder:'الاسم'}),fm=el('input',{value:p.family||'',placeholder:'العائلة'}),cd=el('input',{value:p.code||'',placeholder:'الكود',dir:'ltr'}),ct=el('input',{value:p.category||'',placeholder:'التصنيف (Category)'}),brd=el('input',{value:p.brand||'',placeholder:'البراند'}),bcd=el('input',{value:p.barcode||'',placeholder:'الباركود',dir:'ltr'}),im=el('input',{type:'file',accept:'image/*'});
+  return el('div',{class:'c',style:'background:var(--bg)'},nm,el('div',{class:'r',style:'margin-top:6px'},fm,cd),el('div',{class:'r',style:'margin-top:6px'},ct,brd,bcd),el('label',{text:'استبدال الصورة (اختياري)'}),im,
+    el('button',{class:'p',style:'margin-top:8px',text:'حفظ',on:{click:async()=>{if(!nm.value.trim())return toast('الاسم مطلوب');try{const d={name:nm.value.trim(),family:fm.value.trim(),code:cd.value.trim(),category:ct.value.trim(),brand:brd.value.trim(),barcode:bcd.value.trim()};if(im.files[0])d.image=await shrink(im.files[0]);await updateDoc(D('products',p.id),d);closeDrawer();toast('تم الحفظ')}catch(e){err(e)}}}}));
 }
 /* ---------- Routes & template copy ---------- */
 const RT={open:false,id:null,name:'',branchIds:[],days:[],coords:[],q:''};
@@ -439,6 +440,19 @@ function editCoord(u){
     el('button',{class:'p',style:'margin-top:12px;width:100%',text:'حفظ',on:{click:async()=>{try{if(np.value){if(np.value.length<6)return toast('6 حروف على الأقل');await asUser(u,cu=>updatePassword(cu,np.value));await setDoc(D('creds',u.id),{password:np.value})}
       await updateDoc(D('users',u.id),{name:nm.value.trim(),code:cdd.value.trim(),branchIds:cc.get()});closeDrawer();toast('تم الحفظ')}catch(e){toast(e.message||e)}}}}));
 }
+/* ---------- Out of Stock export ---------- */
+const V={day:ymd(),q:''};
+async function expOOS(vs){
+  const br=Object.fromEntries(S.branches.map(b=>[b.id,b])),pj=Object.fromEntries(S.projects.map(p=>[p.id,p])),prod=(v,i)=>S.products.find(p=>p.projectId===v.projectId&&((i.code&&p.code===i.code)||p.name===i.name))||{};
+  const head=['Date','Time','Rep','Client','Teams','Client Code','Client Local Name','Chain','Channel','Region','City','Category','Product','SKU','Barcode','Brand','MSL','Company','Photos','Media','Available','Unavailable','Snapshot%','Unavailable%'],p2=n=>String(n).padStart(2,'0'),rows=[];
+  vs.filter(v=>v.status==='closed').sort((a,b)=>(a.endTs||0)-(b.endTs||0)).forEach(v=>{const b=br[v.branchId]||{},t=new Date(v.endTs||v.startTs),d=t.getFullYear()+'-'+p2(t.getMonth()+1)+'-'+p2(t.getDate()),tm=p2(t.getHours())+':'+p2(t.getMinutes())+':'+p2(t.getSeconds());
+    (v.items||[]).forEach(i=>{const p=prod(v,i),av=i.status==='متوفر',cat=p.category||i.family||'';
+      rows.push([d,tm,v.coordName,b.conc||((b.chainEn||b.chain||'')+'_'+(b.name||v.branchName)),'',b.code||'','',b.chainEn||b.chain||'',b.classification||'',b.area||'',b.gov||'',cat,i.name,i.code||'',p.barcode||'',p.brand||'',p.msl||cat,(pj[v.projectId]||{}).company||'','','',av?1:0,av?0:1,av?'100%':'0%',av?'0%':'100%'])})});
+  if(!rows.length)return toast('لا توجد زيارات مقفولة في الفلتر الحالي');
+  const name='Out_of_Stock_'+(V.day||ymd())+'.xlsx';
+  try{await loadX();const ws=XLSX.utils.aoa_to_sheet([head,...rows]);ws['!cols']=[10,9,26,28,8,10,14,16,8,14,12,12,34,6,10,14,12,10,8,8,10,12,10,12].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');XLSX.writeFile(wb,name)}
+  catch(e){csv(name.replace('.xlsx','.csv'),head,rows);toast('تعذّر تحميل مكتبة Excel، نزّلت CSV بدلاً منه')}
+}
 /* ---------- Live tracking ---------- */
 let tk=null,lp=0;
 const stopTrack=()=>{clearInterval(tk);tk=null};
@@ -462,12 +476,14 @@ function liveView(){
 /* ---------- Admin: visits report ---------- */
 function visView(){
   const box=el('div'),c=el('div',{class:'c'});box.append(c);c.append(...picker());
-  c.append(fromDate());const vs=S.visits.filter(v=>v.projectId===S.pid).sort((a,b)=>b.startTs-a.startTs);
+  c.append(el('label',{text:'اليوم'}),el('div',{class:'r'},el('input',{type:'date',value:V.day,on:{change:e=>{V.day=e.target.value;if(V.day){const t=new Date(V.day+'T00:00:00').getTime();if(t<S.from){S.from=t;subRange()}}render()}}}),el('button',{class:'s',text:'اليوم',on:{click:()=>{V.day=ymd();render()}}}),el('button',{class:'s',text:'أمس',on:{click:()=>{V.day=ymd(Date.now()-864e5);render()}}}),el('button',{class:'s',text:'كل الفترة',on:{click:()=>{V.day='';render()}}})),
+    el('input',{style:'margin-top:8px',placeholder:'🔍 بحث بالمنسق أو الفرع',value:V.q,on:{change:e=>{V.q=e.target.value;render()}}}));
+  const vs=S.visits.filter(v=>v.projectId===S.pid&&(!V.day||ymd(v.startTs)===V.day)&&(!V.q||(v.coordName+' '+v.branchName).toLowerCase().includes(V.q.toLowerCase()))).sort((a,b)=>b.startTs-a.startTs);
   const dur=v=>v.endTs?Math.round((v.endTs-v.startTs)/60000)+' د':'';
-  c.append(el('div',{class:'r',style:'margin-top:8px'},el('span',{class:'m',text:`${vs.length} زيارة · ${vs.filter(v=>v.status==='open').length} مفتوحة`}),el('button',{class:'p',text:'⬇ تصدير Excel (CSV)',on:{click:()=>exp(vs)}})));
+  c.append(el('div',{class:'r',style:'margin-top:8px'},el('span',{class:'m',text:`${vs.length} زيارة · ${vs.filter(v=>v.status==='open').length} مفتوحة`}),el('button',{class:'p',text:'⬇ تقرير Out of Stock (Excel)',on:{click:()=>expOOS(vs)}}),el('button',{class:'s',text:'⬇ تفصيلي CSV',on:{click:()=>exp(vs)}})));
   const t=el('table'),h=el('tr');['الدخول','الخروج','المدة','المنسق','الفرع','المنتجات','ملاحظات','الحالة'].forEach(x=>h.append(el('th',{text:x})));t.append(h);
   vs.slice(0,200).forEach(v=>{const r=el('tr');[fmt(v.startTs),fmt(v.endTs),dur(v),v.coordName,v.branchName,(v.items||[]).map(i=>`${i.name}:${i.status}${i.qty!=null?'('+i.qty+')':''}`).join(' | '),v.notes||'',v.status==='open'?'مفتوحة':'مقفولة'].forEach(x=>r.append(el('td',{text:x})));t.append(r)});
-  c.append(vs.length?el('div',{class:'w',style:'margin-top:8px'},t):empty('لا توجد زيارات في هذه الفترة.'));return box;
+  c.append(vs.length?el('div',{class:'w',style:'margin-top:8px'},t):empty('لا توجد زيارات بهذا الفلتر. جرّب «كل الفترة».'));return box;
 }
 function exp(vs){
   const q=x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"',L=[['الدخول','الخروج','المدة (د)','المنسق','الفرع','المنتج','العائلة','الكود','الحالة','الكمية','ملاحظات','مسافة الدخول (م)','مسافة الخروج (م)'].map(q).join(',')];
