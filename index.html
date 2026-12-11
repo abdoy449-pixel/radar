@@ -480,6 +480,30 @@ async function showPhotos(v){const box=el('div',{},el('div',{class:'m',text:'ج�
   for(const k of PHS){try{const sn=await getDoc(D('photos',v.id+'_'+k));if(sn.exists()){const d=sn.data();out.push([k,d.url||d.data,d.ts])}}catch(e){}}
   box.textContent='';if(!out.length){box.append(empty('لا توجد صور لهذه الزيارة.'));return}
   out.forEach(([k,src,ts])=>box.append(el('div',{style:'margin-bottom:12px'},el('div',{class:'m',text:PHN[k]+' · '+fmt(ts)}),el('img',{src,style:'width:100%;border-radius:10px'}))))}
+/* ---------- Coordinator daily summary ---------- */
+let SMR=null;
+const fmtH=ms=>{const m=Math.floor(Math.max(0,ms)/60000);return Math.floor(m/60)+' س '+(m%60)+' د'};
+function dayStats(){
+  const td=ymd(),plan=S.plans.find(p=>p.date===td),mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id));
+  let ids=plan?plan.branchIds:routeIds();
+  if(!ids.length){const t=DAYS[(new Date().getDay()+1)%7];ids=mine.filter(b=>b.day===t).map(b=>b.id);if(!ids.length)ids=mine.map(b=>b.id)}
+  ids=ids.filter(id=>S.branches.some(b=>b.id===id));
+  const today=S.visits.filter(v=>ymd(v.startTs)===td),done=new Set(today.filter(v=>v.status==='closed'&&ids.includes(v.branchId)).map(v=>v.branchId)).size,ms=today.reduce((a,v)=>a+((v.endTs||Date.now())-v.startTs),0);
+  return{total:ids.length,done,ms}}
+function summaryCard(open){
+  const st=dayStats(),pct=st.total?Math.min(100,Math.round(st.done*100/st.total)):0,hrs=el('b',{style:'font-size:24px;display:block',text:fmtH(st.ms)});
+  clearInterval(SMR);if(open)SMR=setInterval(()=>{if(!hrs.isConnected){clearInterval(SMR);return}hrs.textContent=fmtH(dayStats().ms)},30000);
+  const c=el('div',{class:'c'},el('div',{class:'r',style:'text-align:center'},
+    el('div',{},el('b',{style:'font-size:26px;display:block',text:st.done+'/'+st.total}),el('span',{class:'m',text:'فروع منتهية اليوم'})),
+    el('div',{},hrs,el('span',{class:'m',text:'ساعات العمل اليوم'}))),
+    el('div',{style:'height:8px;background:var(--b);border-radius:4px;margin-top:10px'},el('div',{style:'height:8px;border-radius:4px;width:'+pct+'%;background:'+(pct>=100?'var(--ok)':'var(--p)')})));
+  if(st.total&&st.done>=st.total)c.append(el('div',{class:'ok',style:'text-align:center;margin-top:6px',text:'✅ خلّصت كل فروع النهاردة'}));
+  const days={};S.visits.filter(v=>v.endTs&&ymd(v.startTs)!==ymd()).forEach(v=>{const k=ymd(v.startTs),x=days[k]=days[k]||{b:new Set(),ms:0};if(v.status==='closed')x.b.add(v.branchId);x.ms+=v.endTs-v.startTs});
+  const ks=Object.keys(days).sort().reverse().slice(0,7);
+  if(ks.length){const t=el('table'),h=el('tr');['اليوم','الفروع','ساعات العمل'].forEach(x=>h.append(el('th',{text:x})));t.append(h);
+    ks.forEach(k=>{const r=el('tr');[new Date(k+'T00:00:00').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'numeric'}),String(days[k].b.size),fmtH(days[k].ms)].forEach(x=>r.append(el('td',{text:x})));t.append(r)});
+    c.append(el('div',{class:'m',style:'margin-top:10px',text:'آخر أيام العمل'}),el('div',{class:'w',style:'max-height:220px'},t))}
+  return c}
 /* ---------- Live tracking ---------- */
 let tk=null,lp=0;
 const stopTrack=()=>{clearInterval(tk);tk=null};
@@ -521,6 +545,7 @@ function exp(vs){
 function coordView(){
   const box=el('div'),today=DAYS[(new Date().getDay()+1)%7];
   const open=S.visits.find(v=>v.status==='open');
+  box.append(summaryCard(open));
   if(open){
     const b=S.branches.find(x=>x.id===open.branchId)||{},prs=S.products.filter(p=>p.projectId===open.projectId);
     const rows=prs.map(p=>({p,s:el('select',{on:{change:e=>{const n=e.target.closest('.i');if(n)n.classList.remove('miss')}}},el('option',{value:'',text:'— اختر —'}),ST.map(s=>el('option',{text:s}))),q:el('input',{type:'number',min:'0',placeholder:'كمية'})}));
