@@ -51,7 +51,7 @@ const ADMIN="abdoy449@gmail.com";
 const app=initializeApp(CFG),auth=getAuth(app),db=getFirestore(app);
 const sec=getAuth(initializeApp(CFG,"sec"));
 const $=s=>document.querySelector(s);
-const IC={folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',route:'<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',calendar:'<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8"/>',clip:'<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',table:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M12 3v18"/>',chart:'<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',map:'<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>',live:'<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/>',moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',check:'<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/>',xc:'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',edit:'<path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/>',pause:'<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',play:'<polygon points="6 3 20 12 6 21 6 3"/>',copy:'<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',up:'<path d="m18 15-6-6-6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
+const IC={folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',route:'<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',calendar:'<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8"/>',clip:'<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',table:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M12 3v18"/>',chart:'<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',map:'<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>',live:'<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19"/><circle cx="12" cy="12" r="2"/>',moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',check:'<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/>',xc:'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',week:'<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>',edit:'<path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/>',pause:'<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',play:'<polygon points="6 3 20 12 6 21 6 3"/>',copy:'<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',up:'<path d="m18 15-6-6-6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',plus:'<path d="M12 5v14M5 12h14"/>'};
 const IBM={'✏':['edit','تعديل'],'🗑':['trash','حذف'],'⏸':['pause','إيقاف'],'▶':['play','تفعيل'],'✕':['x','إزالة'],'↑':['up','أعلى'],'↓':['down','أسفل'],'📄':['copy','نسخ'],'+':['plus','إضافة']};
 const BDG={'نشط':'ok','موقوف':'off','متصل':'ok','في زيارة':'info','غير متصل':'off','✅ تمت':'ok','❌ متأخرة':'err','⏳ لم تتم بعد':'wn','مفتوحة':'wn','مقفولة':'ok'};
 const ico=(n,z=20)=>{const e=document.createElement('span');e.className='sv';e.innerHTML='<svg width="'+z+'" height="'+z+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+IC[n]+'</svg>';return e};
@@ -69,7 +69,7 @@ try{const t=localStorage.getItem('theme');if(t)root.setAttribute('data-theme',t)
 paintTh();
 $('#th').addEventListener('click',()=>{const t=isDark()?'light':'dark';root.setAttribute('data-theme',t);try{localStorage.setItem('theme',t)}catch(e){}paintTh()});
 const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,y]of Object.entries(a)){if(x==='on')for(const[v,f]of Object.entries(y))e.addEventListener(v,f);else if(x==='text')e.textContent=y;else if(x==='value')e.value=y;else e.setAttribute(x,y)}k.flat().forEach(c=>e.append(c));if(t==='button'){const q=IBM[e.textContent.replace(/\ufe0f/g,'')];if(q){e.textContent='';e.append(ico(q[0],16));e.title=e.title||q[1];e.classList.add('ib')}}else if(t==='td'){const q=BDG[e.textContent];if(q){const sp=document.createElement('span');sp.className='bd '+q;sp.textContent=e.textContent;e.textContent='';e.append(sp)}}return e};
-const S={projects:[],products:[],branches:[],visits:[],users:[],creds:[],live:[],templates:[],reports:[],plans:[],routes:[],from:Date.now()-30*864e5,pid:'',tab:'proj',me:null,admin:false,busy:false};
+const S={projects:[],products:[],branches:[],visits:[],users:[],creds:[],live:[],templates:[],reports:[],plans:[],routes:[],schedules:[],sched:null,from:Date.now()-30*864e5,pid:'',tab:'proj',me:null,admin:false,busy:false};
 const DAYS=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'],ST=['متوفر','غير متوفر'];
 const GOV=['القاهرة','الجيزة','الإسكندرية','القليوبية','الشرقية','الدقهلية','الغربية','المنوفية','البحيرة','كفر الشيخ','دمياط','بورسعيد','الإسماعيلية','السويس','شمال سيناء','جنوب سيناء','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح'];
 const bl=b=>`${b.chain?b.chain+' - ':''}${b.name}${b.gov?' ('+b.gov+')':''}`;
@@ -83,16 +83,19 @@ const err=e=>toast(e.code==='permission-denied'?'مرفوض: أنت خارج ن�
 let dirty=false;
 const soft=()=>{const a=document.activeElement;if(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&$('#app').contains(a)){dirty=true}else render()};
 document.addEventListener('focusout',()=>{if(dirty)setTimeout(()=>{const a=document.activeElement;if(!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))){dirty=false;render()}},60)});
-let unsubs=[],rs=[],ps=[],lastP='',bparts={};
+let unsubs=[],rs=[],ps=[],bsubs=[],lastP='',bparts={};
 const sub=(n,q)=>unsubs.push(onSnapshot(q||C(n),s=>{S[n]=s.docs.map(d=>({id:d.id,...d.data()}));if(n==='projects'&&!S.projects.find(p=>p.id===S.pid))S.pid=(S.projects[0]||{}).id||'';soft()},e=>console.error(n,e)));
 
 onAuthStateChanged(auth,async u=>{
-  unsubs.forEach(f=>f());unsubs=[];rs.forEach(f=>f());rs=[];ps.forEach(f=>f());ps=[];lastP='';bparts={};S.me=null;stopTrack();
+  unsubs.forEach(f=>f());unsubs=[];rs.forEach(f=>f());rs=[];ps.forEach(f=>f());ps=[];lastP='';bparts={};bsubs.forEach(f=>f());bsubs=[];S.sched=null;S.me=null;stopTrack();
   if(!u){return login()}
   S.admin=u.email===ADMIN;
   if(!S.admin){const s=await getDoc(D('users',u.uid));if(!s.exists()){$('#app').textContent='حسابك غير مفعّل. تواصل مع المدير.';return}if(s.data().active===false){await signOut(auth);$('#app').textContent='تم إيقاف حسابك. تواصل مع المدير.';return}S.me={id:u.uid,...s.data()}}
-  if(S.admin)['projects','products','branches','templates','routes'].forEach(n=>sub(n));
-  if(S.admin){subRange();sub('users');sub('creds');sub('live')}else{sub('visits',query(C('visits'),where('coordUid','==',u.uid)));sub('reports',query(C('reports'),where('coordUid','==',u.uid)));sub('plans',query(C('plans'),where('coordUid','==',u.uid)));sub('routes',query(C('routes'),where('coordUids','array-contains',u.uid)));subCoord();startTrack()}
+  if(S.admin)['projects','products','branches','templates','routes','schedules'].forEach(n=>sub(n));
+  if(S.admin){subRange();sub('users');sub('creds');sub('live')}else{sub('visits',query(C('visits'),where('coordUid','==',u.uid)));sub('reports',query(C('reports'),where('coordUid','==',u.uid)));sub('plans',query(C('plans'),where('coordUid','==',u.uid)));sub('routes',query(C('routes'),where('coordUids','array-contains',u.uid)));
+    unsubs.push(onSnapshot(D('schedules',u.uid),sn=>{S.sched=sn.exists()?sn.data():null;soft()},()=>{}));
+    unsubs.push(onSnapshot(D('users',u.uid),sn=>{if(!sn.exists()||!S.me)return;const d=sn.data();if(d.active===false){signOut(auth);return}const ch=[...(S.me.branchIds||[])].sort().join()!==[...(d.branchIds||[])].sort().join();S.me={id:u.uid,...d};if(ch)subCoord();soft()},()=>{}));
+    subCoord();startTrack()}
   render();if(S.admin)openHashPhoto();
 });
 function login(){
@@ -106,8 +109,8 @@ function render(){
   const top=el('div',{class:'gb'},gp,el('div',{class:'um'},el('span',{class:'av',text:(nm||'?').trim()[0]||'?'}),el('span',{text:nm}),el('button',{class:'s',title:'خروج',on:{click:()=>signOut(auth)}},ico('logout',16),'خروج')));
   a.append(top);
   if(!S.admin)return a.append(coordView());
-  const TABS=[['proj','folder','المشاريع'],['coord','users','المنسقين'],['route','route','خطوط السير'],['plan','calendar','خطة يوم'],['tpl','file','القوالب'],['vis','clip','الزيارات'],['rep','table','التقارير'],['an','chart','التحليل'],['map','map','الخريطة'],['live','live','الآن']];
-  const view=S.tab==='proj'?projView():S.tab==='coord'?coordAdmin():S.tab==='live'?liveView():S.tab==='tpl'?tplView():S.tab==='rep'?repView():S.tab==='plan'?planView():S.tab==='route'?routeView():S.tab==='an'?anView():S.tab==='map'?mapView():visView();
+  const TABS=[['proj','folder','المشاريع'],['coord','users','المنسقين'],['route','route','خطوط السير'],['week','week','الجدول الأسبوعي'],['plan','calendar','خطة يوم'],['tpl','file','القوالب'],['vis','clip','الزيارات'],['rep','table','التقارير'],['an','chart','التحليل'],['map','map','الخريطة'],['live','live','الآن']];
+  const view=S.tab==='proj'?projView():S.tab==='coord'?coordAdmin():S.tab==='live'?liveView():S.tab==='tpl'?tplView():S.tab==='rep'?repView():S.tab==='plan'?planView():S.tab==='route'?routeView():S.tab==='week'?weekView():S.tab==='an'?anView():S.tab==='map'?mapView():visView();
   a.append(el('div',{class:'shell'},el('nav',{class:'nav'},TABS.map(([k,ic,t])=>el('button',{class:S.tab===k?'on':'',title:t,on:{click:()=>{S.tab=k;render()}}},el('span',{class:'ic'},ico(ic,22)),el('span',{text:t})))),el('div',{class:'content'},view)));
 }
 const picker=()=>[];
@@ -183,7 +186,7 @@ const FQ={daily:'يومي',weekly:'أسبوعي',monthly:'شهري'},FT=[['text'
 const TB={open:false,id:null,name:'',kind:'products',freq:'daily',fields:[],chains:[],govs:[],families:[]},RS={t:'',q:''};
 const mp=(n,s)=>{S[n]=s.docs.map(d=>({id:d.id,...d.data()}));soft()};
 function subRange(){rs.forEach(f=>f());rs=[];rs.push(onSnapshot(query(C('visits'),where('startTs','>=',S.from)),s=>mp('visits',s)),onSnapshot(query(C('reports'),where('ts','>=',S.from)),s=>mp('reports',s)),onSnapshot(query(C('plans'),where('date','>=',ymd(S.from))),s=>mp('plans',s)))}
-function subCoord(){const ids=S.me.branchIds||[];for(let i=0;i<ids.length;i+=30)unsubs.push(onSnapshot(query(C('branches'),where(documentId(),'in',ids.slice(i,i+30))),s=>{bparts[i]=s.docs.map(d=>({id:d.id,...d.data()}));S.branches=Object.values(bparts).flat();loadProj();soft()}))}
+function subCoord(){bsubs.forEach(f=>f());bsubs=[];bparts={};const ids=S.me.branchIds||[];if(!ids.length){S.branches=[];soft()}for(let i=0;i<ids.length;i+=30)bsubs.push(onSnapshot(query(C('branches'),where(documentId(),'in',ids.slice(i,i+30))),s=>{bparts[i]=s.docs.map(d=>({id:d.id,...d.data()}));S.branches=Object.values(bparts).flat();loadProj();soft()}))}
 function loadProj(){const p=[...new Set(S.branches.map(b=>b.projectId))].sort().slice(0,30),k=p.join();if(k===lastP)return;lastP=k;ps.forEach(f=>f());ps=[];if(!p.length)return;
   ps.push(onSnapshot(query(C('products'),where('projectId','in',p)),s=>mp('products',s)),onSnapshot(query(C('templates'),where('projectId','in',p)),s=>mp('templates',s)),onSnapshot(query(C('projects'),where(documentId(),'in',p)),s=>mp('projects',s)))}
 const fromDate=()=>el('div',{},el('label',{text:'من تاريخ (لتخفيف الحمل: الأحدث فقط)'}),el('input',{type:'date',value:new Date(S.from).toISOString().slice(0,10),on:{change:e=>{if(e.target.value){S.from=new Date(e.target.value).getTime();subRange();render()}}}}));
@@ -391,7 +394,7 @@ function editProd(p){
 }
 /* ---------- Routes & template copy ---------- */
 const RT={open:false,id:null,name:'',branchIds:[],days:[],coords:[],q:''};
-const routeIds=()=>{const d=DAYS[(new Date().getDay()+1)%7],o=[];S.routes.filter(r=>r.active!==false&&(r.days||[]).includes(d)).forEach(r=>(r.branchIds||[]).forEach(id=>{if(!o.includes(id))o.push(id)}));return o};
+const routeIds=()=>{const d=DAYS[(new Date().getDay()+1)%7],o=[],w=S.sched&&S.sched.days&&S.sched.days[d];if(w&&w.length)return[...w];S.routes.filter(r=>r.active!==false&&(r.days||[]).includes(d)).forEach(r=>(r.branchIds||[]).forEach(id=>{if(!o.includes(id))o.push(id)}));return o};
 const copyCtl=t=>{const sel=el('select',{style:'width:auto;max-width:110px;padding:4px'},S.projects.map(p=>{const o=el('option',{value:p.id,text:p.name});if(p.id===t.projectId)o.selected=true;return o}));
   return [sel,el('button',{class:'s',text:'📄 نسخ',on:{click:async()=>{const {id,...d}=t,same=sel.value===t.projectId;try{await addDoc(C('templates'),{...d,projectId:sel.value,name:same?t.name+' (نسخة)':t.name,...(same?{}:{chains:[],govs:[],families:[]})});toast('تم النسخ')}catch(e){err(e)}}}})]};
 async function syncAccess(ids,uids){for(const uid of uids)for(let i=0;i<ids.length;i+=400)await updateDoc(D('users',uid),{branchIds:arrayUnion(...ids.slice(i,i+400))})}
@@ -483,19 +486,24 @@ async function showPhotos(v){const box=el('div',{},el('div',{class:'m',text:'ج�
 /* ---------- Coordinator daily summary ---------- */
 let SMR=null;
 const fmtH=ms=>{const m=Math.floor(Math.max(0,ms)/60000);return Math.floor(m/60)+' س '+(m%60)+' د'};
+const greet=()=>{const h=new Date().getHours(),n=((S.me&&S.me.name)||'').trim().split(/\s+/)[0];return(h<12?'صباح الخير':'مساء الخير')+(n?' يا '+n:'')+' 👋'};
 function dayStats(){
-  const td=ymd(),plan=S.plans.find(p=>p.date===td),mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id));
-  let ids=plan?plan.branchIds:routeIds();
-  if(!ids.length){const t=DAYS[(new Date().getDay()+1)%7];ids=mine.filter(b=>b.day===t).map(b=>b.id);if(!ids.length)ids=mine.map(b=>b.id)}
-  ids=ids.filter(id=>S.branches.some(b=>b.id===id));
-  const today=S.visits.filter(v=>ymd(v.startTs)===td),done=new Set(today.filter(v=>v.status==='closed'&&ids.includes(v.branchId)).map(v=>v.branchId)).size,ms=today.reduce((a,v)=>a+((v.endTs||Date.now())-v.startTs),0);
-  return{total:ids.length,done,ms}}
+  const td=ymd(),plan=S.plans.find(p=>p.date===td),mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)),has=id=>S.branches.some(b=>b.id===id),t=DAYS[(new Date().getDay()+1)%7];
+  let ids=plan?plan.branchIds:routeIds();if(!ids.length)ids=mine.filter(b=>b.day===t).map(b=>b.id);ids=ids.filter(has);
+  const sc=S.sched&&S.sched.days;let wk=[];
+  if(sc&&DAYS.some(d=>(sc[d]||[]).length))wk=DAYS.flatMap(d=>sc[d]||[]);
+  else if(S.routes.some(r=>r.active!==false))wk=S.routes.filter(r=>r.active!==false).flatMap(r=>r.branchIds||[]);
+  else{const lg=mine.filter(b=>b.day).map(b=>b.id);wk=lg.length?lg:mine.map(b=>b.id)}
+  wk=[...new Set([...wk,...ids])].filter(has);
+  const ws=new Date();ws.setHours(0,0,0,0);ws.setDate(ws.getDate()-((ws.getDay()+1)%7));
+  const today=S.visits.filter(v=>ymd(v.startTs)===td),week=S.visits.filter(v=>v.startTs>=ws.getTime()),cnt=(arr,list)=>new Set(arr.filter(v=>v.status==='closed'&&list.includes(v.branchId)).map(v=>v.branchId)).size;
+  return{total:ids.length,done:cnt(today,ids),wTotal:wk.length,wDone:cnt(week,wk),ms:today.reduce((a,v)=>a+((v.endTs||Date.now())-v.startTs),0)}}
 function summaryCard(open){
-  const st=dayStats(),pct=st.total?Math.min(100,Math.round(st.done*100/st.total)):0,hrs=el('b',{style:'font-size:24px;display:block',text:fmtH(st.ms)});
+  const st=dayStats(),pct=st.total?Math.min(100,Math.round(st.done*100/st.total)):0,hrs=el('b',{style:'font-size:24px;display:block',text:fmtH(st.ms)}),
+    stat=(v,l)=>el('div',{},el('b',{style:'font-size:24px;display:block',text:v}),el('span',{class:'m',text:l}));
   clearInterval(SMR);if(open)SMR=setInterval(()=>{if(!hrs.isConnected){clearInterval(SMR);return}hrs.textContent=fmtH(dayStats().ms)},30000);
-  const c=el('div',{class:'c'},el('div',{class:'r',style:'text-align:center'},
-    el('div',{},el('b',{style:'font-size:26px;display:block',text:st.done+'/'+st.total}),el('span',{class:'m',text:'فروع منتهية اليوم'})),
-    el('div',{},hrs,el('span',{class:'m',text:'ساعات العمل اليوم'}))),
+  const c=el('div',{class:'c'},el('div',{style:'font-size:19px;font-weight:700;margin-bottom:10px',text:greet()}),
+    el('div',{class:'r',style:'text-align:center'},stat(st.total?st.done+'/'+st.total:'—','فروع اليوم'),stat(st.wTotal?st.wDone+'/'+st.wTotal:'—','فروع الأسبوع (جدولك)'),el('div',{},hrs,el('span',{class:'m',text:'ساعات العمل اليوم'}))),
     el('div',{style:'height:8px;background:var(--b);border-radius:4px;margin-top:10px'},el('div',{style:'height:8px;border-radius:4px;width:'+pct+'%;background:'+(pct>=100?'var(--ok)':'var(--p)')})));
   if(st.total&&st.done>=st.total)c.append(el('div',{class:'ok',style:'text-align:center;margin-top:6px',text:'✅ خلّصت كل فروع النهاردة'}));
   const days={};S.visits.filter(v=>v.endTs&&ymd(v.startTs)!==ymd()).forEach(v=>{const k=ymd(v.startTs),x=days[k]=days[k]||{b:new Set(),ms:0};if(v.status==='closed')x.b.add(v.branchId);x.ms+=v.endTs-v.startTs});
@@ -504,6 +512,37 @@ function summaryCard(open){
     ks.forEach(k=>{const r=el('tr');[new Date(k+'T00:00:00').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'numeric'}),String(days[k].b.size),fmtH(days[k].ms)].forEach(x=>r.append(el('td',{text:x})));t.append(r)});
     c.append(el('div',{class:'m',style:'margin-top:10px',text:'آخر أيام العمل'}),el('div',{class:'w',style:'max-height:220px'},t))}
   return c}
+/* ---------- Weekly schedule ---------- */
+const WK={uid:'',day:'السبت',q:'',days:{}};
+const wkLoad=()=>{const sc=S.schedules.find(x=>x.id===WK.uid);WK.days={};DAYS.forEach(d=>WK.days[d]=[...(((sc||{}).days||{})[d]||[])])};
+function weekCard(){
+  const sc=S.sched&&S.sched.days;if(!sc||!DAYS.some(d=>(sc[d]||[]).length))return null;const t=DAYS[(new Date().getDay()+1)%7],by=Object.fromEntries(S.branches.map(b=>[b.id,b])),c=el('div',{class:'c'},el('h2',{text:'📅 جدولي الأسبوعي'}));
+  DAYS.forEach(d=>{const ids=sc[d]||[];c.append(el('div',{class:'i',style:'align-items:flex-start;'+(d===t?'background:color-mix(in srgb,var(--sk) 12%,transparent);border-radius:10px;padding:8px':'')},el('b',{style:'width:84px;flex:0 0 84px',text:d+(d===t?' (اليوم)':'')}),el('div',{class:'n',style:'font-size:14px',text:ids.length?ids.map(id=>by[id]?bl(by[id]):'…').join(' · '):'—'})))});
+  return c}
+function weekView(){
+  const box=el('div'),c=el('div',{class:'c'});box.append(c);const us=S.users.filter(u=>u.active!==false);
+  if(!us.length){c.append(empty('أضف منسقين أولاً.'));return box}
+  if(!WK.uid||!us.some(u=>u.id===WK.uid)){WK.uid=us[0].id;wkLoad()}
+  c.append(el('h2',{text:'الجدول الأسبوعي للمنسق'}),el('select',{on:{change:e=>{WK.uid=e.target.value;wkLoad();render()}}},us.map(u=>{const o=el('option',{value:u.id,text:u.name+(u.code?' ('+u.code+')':'')});if(u.id===WK.uid)o.selected=true;return o})));
+  c.append(el('div',{class:'r',style:'margin-top:10px'},DAYS.map(d=>el('button',{class:'s'+(WK.day===d?' on':''),text:d+' ('+WK.days[d].length+')',on:{click:()=>{WK.day=d;render()}}}))));
+  const by=Object.fromEntries(S.branches.map(b=>[b.id,b])),list=WK.days[WK.day];
+  c.append(el('label',{text:'فروع يوم '+WK.day+' بالترتيب'}));
+  list.forEach((id,i)=>{const b=by[id];c.append(el('div',{class:'i'},el('div',{class:'n',text:(i+1)+'. '+(b?bl(b):'فرع محذوف')}),
+    el('button',{class:'s',text:'↑',on:{click:()=>{if(i>0){[list[i-1],list[i]]=[list[i],list[i-1]];render()}}}}),
+    el('button',{class:'s',text:'↓',on:{click:()=>{if(i<list.length-1){[list[i+1],list[i]]=[list[i],list[i+1]];render()}}}}),
+    el('button',{class:'d s',text:'✕',on:{click:()=>{list.splice(i,1);render()}}})))});
+  if(!list.length)c.append(empty('لا فروع في هذا اليوم.'));
+  const q=(WK.q||'').toLowerCase(),av=byP(S.branches).filter(b=>!list.includes(b.id)&&(!q||bl(b).toLowerCase().includes(q)));
+  c.append(el('label',{text:'إضافة فروع (من المشروع المختار فوق)'}),el('input',{placeholder:'🔍 بحث بالسلسلة أو الفرع أو المحافظة',value:WK.q||'',on:{change:e=>{WK.q=e.target.value;render()}}}),
+    el('button',{class:'s',style:'margin-top:6px',text:'+ إضافة كل النتائج ('+av.length+')',on:{click:()=>{list.push(...av.map(b=>b.id));render()}}}));
+  av.slice(0,40).forEach(b=>c.append(el('div',{class:'i'},el('div',{class:'n',text:bl(b)}),el('button',{class:'s',text:'+',on:{click:()=>{list.push(b.id);render()}}}))));
+  if(av.length>40)c.append(el('div',{class:'m',text:'+'+(av.length-40)+' آخرين، استخدم البحث'}));
+  const saveFor=async uid=>{const u=S.users.find(x=>x.id===uid),all=[...new Set(DAYS.flatMap(d=>WK.days[d]))];await setDoc(D('schedules',uid),{coordUid:uid,coordName:u.name,days:WK.days,ts:Date.now()});await syncAccess(all,[uid])};
+  const to=el('select',{},S.users.filter(u=>u.active!==false&&u.id!==WK.uid).map(u=>el('option',{value:u.id,text:u.name})));
+  c.append(el('div',{class:'r',style:'margin-top:14px'},el('button',{class:'p',text:'حفظ الجدول',on:{click:async()=>{try{await saveFor(WK.uid);toast('تم حفظ الجدول')}catch(e){err(e)}}}}),el('button',{text:'تراجع',on:{click:()=>{wkLoad();render()}}})),
+    el('label',{text:'نسخ هذا الجدول لمنسق آخر'}),el('div',{class:'r'},to,el('button',{text:'نسخ',on:{click:async()=>{if(!to.value)return;try{await saveFor(to.value);toast('تم النسخ')}catch(e){err(e)}}}})));
+  return box;
+}
 /* ---------- Live tracking ---------- */
 let tk=null,lp=0;
 const stopTrack=()=>{clearInterval(tk);tk=null};
@@ -564,13 +603,16 @@ function coordView(){
     rank=b=>{if(CO.ord){const i=CO.ord.indexOf(b.id);return i<0?1e6:i}return pl.includes(b.id)?pl.indexOf(b.id):1e6};
   const mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)).sort((a,b)=>rank(a)-rank(b)||(b.day===today)-(a.day===today)||DAYS.indexOf(a.day)-DAYS.indexOf(b.day)||a.order-b.order);
   box.append(el('div',{class:'c'},el('div',{class:'m',text:`اليوم: ${today} · 📍 يتم تسجيل موقعك وبيانات جهازك أثناء استخدام التطبيق`}),el('div',{class:'r',style:'margin-top:8px'},el('button',{class:'s',text:'📍 رتّب الأقرب أولاً',on:{click:nearest}}),pl.length?el('span',{class:'m',text:`📅 خطة اليوم: ${pl.length} فروع`}):'')));
-  box.append(el('div',{class:'note',text:'ℹ️ افتح الزيارة فور دخولك الفرع (لازم تكون داخل نطاقه)، ولا تقفلها إلا بعد ما تخلّص شغلك وقبل ما تخرج. المدة بين الفتح والقفل هي وقتك الفعلي في الفرع، وعلى أساسها بتتحسب ساعات عملك.'}));
+  {const wc=weekCard();if(wc)box.append(wc)}box.append(el('div',{class:'note',text:'ℹ️ افتح الزيارة فور دخولك الفرع (لازم تكون داخل نطاقه)، ولا تقفلها إلا بعد ما تخلّص شغلك وقبل ما تخرج. المدة بين الفتح والقفل هي وقتك الفعلي في الفرع، وعلى أساسها بتتحسب ساعات عملك.'}));
   if(!mine.length)box.append(el('div',{class:'c m',text:'لا توجد فروع مخصصة لك.'}));
+  box.append(el('div',{class:'m',style:'margin:8px 2px;font-weight:600;color:var(--t)',text:pl.length?'فروع اليوم ('+pl.length+')':'لا توجد فروع مجدولة لك اليوم'}));
+  const othersBox=el('details',{class:'c'},el('summary',{style:'cursor:pointer',text:pl.length?'فروع أخرى مسندة لك (غير مجدولة اليوم)':'كل فروعك المسندة'}));
   mine.forEach(b=>{const pr=S.projects.find(p=>p.id===b.projectId)||{},bt=el('button',{class:'p s',text:b.lat==null?'📍 تثبيت موقع الفرع':'فتح زيارة'});
     bt.addEventListener('click',async()=>{if(b.lat==null){if(!await confirmBox('هل أنت داخل الفرع الآن؟ سيتم تثبيت موقعك الحالي كموقع للفرع.'))return;bt.disabled=true;try{const p=await pos();await updateDoc(D('branches',b.id),{lat:p.lat,lng:p.lng,posBy:S.me.id,posTs:Date.now(),posPending:true})}catch(e){bt.disabled=false;err(e)}return}bt.disabled=true;try{const p=await pos(),d=dist(p.lat,p.lng,b.lat,b.lng);
       if(d>b.radius){bt.disabled=false;return toast(`أنت بعيد عن الفرع بحوالي ${Math.round(d)} متر. النطاق المسموح ${b.radius} متر.`)}
       await addDoc(C('visits'),{projectId:b.projectId,branchId:b.id,branchName:bl(b),coordUid:S.me.id,coordName:S.me.name,status:'open',startTs:Date.now(),startLat:p.lat,startLng:p.lng,startDist:d})}catch(e){bt.disabled=false;err(e)}});
-    box.append(el('div',{class:'c'},el('div',{class:'r'},el('div',{},el('b',{text:bl(b)}),el('div',{class:'m',text:`${pr.name||''} · ${b.day}${b.day===today?' (اليوم)':''}${pl.includes(b.id)?' · 📅 في الخطة':''}${doneT(b.id)?' · ✅ تمت اليوم':''}${CO.d[b.id]!=null?' · '+(CO.d[b.id]/1000).toFixed(1)+' كم':''}`}),el('a',{class:'m',href:`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`,target:'_blank',rel:'noopener',text:'🧭 اتجاهات'})),bt)))});
+    (pl.includes(b.id)?box:othersBox).append(el('div',{class:'c'},el('div',{class:'r'},el('div',{},el('b',{text:bl(b)}),el('div',{class:'m',text:`${pr.name||''} · ${b.day}${b.day===today?' (اليوم)':''}${pl.includes(b.id)?' · 📅 في الخطة':''}${doneT(b.id)?' · ✅ تمت اليوم':''}${CO.d[b.id]!=null?' · '+(CO.d[b.id]/1000).toFixed(1)+' كم':''}`}),el('a',{class:'m',href:`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`,target:'_blank',rel:'noopener',text:'🧭 اتجاهات'})),bt)))});
+  if(othersBox.children.length>1)box.append(othersBox);
   const done=S.visits.filter(v=>v.status==='closed').sort((a,b)=>b.startTs-a.startTs).slice(0,5);
   if(done.length)box.append(el('div',{class:'c'},el('h2',{text:'آخر زياراتك'}),done.map(v=>el('div',{class:'i m',text:`${v.branchName} · ${fmt(v.startTs)}`}))));
   return box;
