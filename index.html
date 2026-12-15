@@ -582,7 +582,7 @@ function leaveDrawer(r){const td=ymd(),id=r.u.id+'_'+td;
   const ty=el('select',{},['إجازة','غياب'].map(x=>el('option',{text:x})));
   openDrawer('تسجيل '+r.u.name,el('div',{},el('label',{text:'النوع (ليوم '+td+')'}),ty,el('button',{class:'p',style:'margin-top:12px;width:100%',text:'حفظ',on:{click:async()=>{try{await setDoc(D('leaves',id),{coordUid:r.u.id,date:td,type:ty.value,ts:Date.now()});closeDrawer();toast('تم التسجيل')}catch(e){err(e)}}}})))}
 function todayView(){
-  const box=el('div'),td=ymd(),now=Date.now(),us=S.users.filter(u=>u.active!==false);
+  const box=el('div'),td=ymd(),now=Date.now(),pb=new Set(S.branches.filter(b=>b.projectId===S.pid).map(b=>b.id)),us=S.users.filter(u=>u.active!==false&&(!S.pid||(u.branchIds||[]).some(id=>pb.has(id))));
   const rows=us.map(u=>{const ids=todayIdsFor(u).filter(id=>S.branches.some(b=>b.id===id)),vs=S.visits.filter(v=>v.coordUid===u.id&&ymd(v.startTs)===td),open=S.visits.find(v=>v.coordUid===u.id&&v.status==='open'),lv=S.live.find(x=>x.id===u.id),lf=S.leaves.find(x=>x.id===u.id+'_'+td),dy=S.days.find(x=>x.id===u.id+'_'+td);
     const done=new Set(vs.filter(v=>v.status==='closed'&&ids.includes(v.branchId)).map(v=>v.branchId)).size,ms=vs.filter(v=>!needsRv(v)).reduce((a,v)=>a+((v.endTs||now)-v.startTs),0),forgot=!!open&&(now-open.startTs)/36e5>FG.h;
     const started=!!(dy||vs.length),status=started?(open?(forgot?'منسية':'في زيارة'):(lv&&now-lv.ts<6e5)?'متصل':'غير متصل'):(lf?lf.type:'لم يبدأ');return{u,ids,done,ms,open,lv,lf,dy,forgot,started,status}});
