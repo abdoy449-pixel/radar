@@ -395,6 +395,35 @@ function editProd(p){
 }
 /* ---------- Routes & template copy ---------- */
 const RT={open:false,id:null,name:'',branchIds:[],days:[],coords:[],q:''};
+const RI={on:false,cols:[],rows:[],map:{}};
+async function readRouteSheet(file){
+  await loadX();const wb=XLSX.read(await file.arrayBuffer()),sh=wb.Sheets[wb.SheetNames[0]],a=XLSX.utils.sheet_to_json(sh,{header:1,defval:''});
+  if(a.length<2)throw new Error('الشيت فاضي');RI.cols=(a[0]||[]).map(String);RI.rows=a.slice(1).filter(r=>r.some(x=>x!==''));
+  RI.map={};const g=(n)=>RI.cols.findIndex(h=>nz(h)===nz(n)),put=(k,n)=>{const i=g(n);if(i>=0)RI.map[k]=i};
+  put('code','Code');put('chain','Chains_Ar');put('chainEn','Chains');put('name','Branch Name');put('gov','Governorate');put('area','Area');put('day','Day of visit Ar');put('coord','Merchandiser Num');put('order','order');put('freq','Frequency');
+  RI.on=true;render();
+}
+function routeSheetCard(){
+  const c=el('div',{class:'c'},el('h2',{text:'معاينة شيت خط السير'}),el('div',{class:'m',text:RI.rows.length+' صف · '+RI.cols.length+' عمود — عدّل أي خلية أو احذف أي صف قبل الحفظ'}));
+  const sel=(label,key,names)=>{const s=el('select',{},el('option',{value:'',text:'—'}),RI.cols.map((h,i)=>el('option',{value:String(i),text:h||('عمود '+(i+1))})));s.value=RI.map[key]==null?'':String(RI.map[key]);s.onchange=e=>RI.map[key]=e.target.value===''?null:+e.target.value;return el('div',{style:'display:inline-flex;gap:6px;align-items:center;margin:4px 8px 4px 0'},el('span',{class:'m',text:label+(names?' ('+names+')':'')}),s)};
+  c.append(el('div',{},sel('كود الفرع','code','Code'),sel('السلسلة','chain','Chains_Ar'),sel('الفرع','name','Branch Name'),sel('المحافظة','gov','Governorate'),sel('المنطقة','area','Area'),sel('اليوم','day','Day of visit Ar'),sel('كود المنسق','coord','Merchandiser Num'),sel('الترتيب','order','order')));
+  const t=el('table'),h=el('tr');RI.cols.forEach(x=>h.append(el('th',{text:x})));h.append(el('th',{text:'حذف'}));t.append(h);
+  RI.rows.forEach((r,ri)=>{const tr=el('tr');RI.cols.forEach((_,ci)=>{const td=el('td');const inp=el('input',{value:String(r[ci]==null?'':r[ci]),on:{input:e=>r[ci]=e.target.value}});inp.style.minWidth='90px';td.append(inp);tr.append(td)});tr.append(el('td',{},el('button',{class:'d s',text:'🗑',on:{click:()=>{RI.rows.splice(ri,1);render()}}})));t.append(tr)});
+  c.append(el('div',{class:'w'},t),el('div',{class:'r',style:'margin-top:10px'},el('button',{class:'p',text:'حفظ الاستيراد',on:{click:commitRouteSheet}}),el('button',{text:'إلغاء',on:{click:()=>{RI.on=false;render()}}})));return c;
+}
+async function commitRouteSheet(){
+  const m=RI.map,v=(r,k)=>m[k]==null?'':String(r[m[k]]==null?'':r[m[k]]).trim();
+  if(m.name==null||m.coord==null)return toast('لازم تحدد عمود «الفرع» وعمود «كود المنسق»');
+  try{const b=writeBatch(db),routes={},now=S.pid;let n=0;
+    RI.rows.forEach(r=>{const code=v(r,'code'),chain=v(r,'chain')||v(r,'chainEn'),name=v(r,'name');if(!name)return;const id=code?'c:'+code.toLowerCase():doc(C('branches')).id,ex=S.branches.find(b=>code&&String(b.code||'')===code&&b.projectId===S.pid);
+      b.set(D('branches',ex?ex.id:id),{projectId:now,code,chain,gov:v(r,'gov'),area:v(r,'area'),name,lat:ex&&ex.lat!=null?ex.lat:null,lng:ex&&ex.lng!=null?ex.lng:null,radius:ex&&ex.radius||100,day:DAYS.includes(v(r,'day'))?v(r,'day'):'',order:+v(r,'order')||0});
+      const mc=v(r,'coord');(routes[mc]=routes[mc]||{ids:[],days:[]}).ids.push(ex?ex.id:id);const d=v(r,'day');if(d&&!routes[mc].days.includes(d))routes[mc].days.push(d);n++});
+    await b.commit();
+    for(const[mc,r]of Object.entries(routes)){if(!mc)continue;const ex=S.routes.find(x=>x.projectId===S.pid&&String(x.merchCode||'')===mc),uids=S.users.filter(u=>String(u.code||'')===mc).map(u=>u.id);
+      if(ex)await updateDoc(D('routes',ex.id),{branchIds:r.ids,days:r.days,coordUids:uids});else await addDoc(C('routes'),{projectId:S.pid,name:'منسق '+mc,merchCode:mc,branchIds:r.ids,days:r.days,coordUids:uids,active:true});
+      if(uids.length)await syncAccess(r.ids,uids)}
+    toast('تم استيراد '+n+' فرع وتقسيمهم على '+Object.keys(routes).filter(Boolean).length+' منسق');RI.on=false;render()}catch(e){err(e)}
+}
 const routeIds=()=>{const d=DAYS[(new Date().getDay()+1)%7],o=[],w=S.sched&&S.sched.days&&S.sched.days[d];if(w&&w.length)return[...w];S.routes.filter(r=>r.active!==false&&(r.days||[]).includes(d)).forEach(r=>(r.branchIds||[]).forEach(id=>{if(!o.includes(id))o.push(id)}));return o};
 const copyCtl=t=>{const sel=el('select',{style:'width:auto;max-width:110px;padding:4px'},S.projects.map(p=>{const o=el('option',{value:p.id,text:p.name});if(p.id===t.projectId)o.selected=true;return o}));
   return [sel,el('button',{class:'s',text:'📄 نسخ',on:{click:async()=>{const {id,...d}=t,same=sel.value===t.projectId;try{await addDoc(C('templates'),{...d,projectId:sel.value,name:same?t.name+' (نسخة)':t.name,...(same?{}:{chains:[],govs:[],families:[]})});toast('تم النسخ')}catch(e){err(e)}}}})]};
@@ -402,14 +431,15 @@ async function syncAccess(ids,uids){for(const uid of uids)for(let i=0;i<ids.leng
 function routeView(){
   const box=el('div');if(!S.projects.length){box.append(el('div',{class:'c m',text:'أضف مشروعاً أولاً.'}));return box}
   
-  const list=el('div',{class:'c'},el('div',{class:'r'},el('h2',{text:'خطوط السير'}),el('button',{class:'p s',text:'+ خط سير جديد',on:{click:()=>{Object.assign(RT,{open:true,id:null,name:'',branchIds:[],days:[],coords:[],q:''});render()}}})));
+  const ri=el('input',{type:'file',accept:'.xlsx,.xls,.csv',style:'display:none',on:{change:async e=>{const f=e.target.files[0];e.target.value='';if(f){try{await readRouteSheet(f)}catch(x){toast(x.message||x)}}}}});
+  const list=el('div',{class:'c'},el('div',{class:'r'},el('h2',{text:'خطوط السير'}),el('button',{class:'s',title:'استيراد شيت خطة',on:{click:()=>ri.click()}},ico('download',16),'📥 استيراد شيت'),ri,el('button',{class:'p s',text:'+ خط سير جديد',on:{click:()=>{Object.assign(RT,{open:true,id:null,name:'',branchIds:[],days:[],coords:[],q:''});render()}}})));
   S.routes.filter(r=>r.projectId===S.pid).forEach(r=>list.append(el('div',{class:'i'},el('div',{class:'n'},el('div',{text:r.name}),
     el('div',{class:'m',text:((r.days||[]).join('، ')||'بدون أيام')+' · '+(r.branchIds||[]).length+' فرع · '+((r.coordUids||[]).map(id=>(S.users.find(u=>u.id===id)||{}).name).filter(Boolean).join('، ')||'بدون منسق')+(r.active===false?' · موقوف':'')})),
     el('button',{class:'s',text:'✏️',on:{click:()=>{Object.assign(RT,{open:true,id:r.id,name:r.name,branchIds:[...(r.branchIds||[])],days:[...(r.days||[])],coords:[...(r.coordUids||[])],q:''});render()}}}),
     el('button',{class:'s',text:'📄',on:{click:()=>{const {id,...d}=r;addDoc(C('routes'),{...d,name:r.name+' (نسخة)'}).catch(err)}}}),
     el('button',{class:'s',text:r.active===false?'▶':'⏸',on:{click:()=>updateDoc(D('routes',r.id),{active:r.active===false})}}),
     el('button',{class:'d s',text:'🗑',on:{click:async()=>await confirmBox('حذف خط السير؟')&&deleteDoc(D('routes',r.id))}}))));
-  box.append(list);if(RT.open)box.append(routeBuilder());return box;
+  box.append(list);if(RI.on)box.append(routeSheetCard());if(RT.open)box.append(routeBuilder());return box;
 }
 function routeBuilder(){
   const c=el('div',{class:'c'},el('h2',{text:RT.id?'تعديل خط سير':'خط سير جديد'}),el('input',{placeholder:'اسم خط السير (مثلاً سبت - القاهرة)',value:RT.name,on:{input:e=>RT.name=e.target.value}}));
