@@ -142,17 +142,17 @@ function projView(){
 }
 /* ---------- Admin: coordinators ---------- */
 function checklist(sel){
-  const box=el('div'),set=new Set(sel||[]);
+  const box=el('div'),set=new Set(sel||[]),cb={};
   S.projects.forEach(p=>{const bs=S.branches.filter(b=>b.projectId===p.id);if(!bs.length)return;box.append(el('div',{class:'m',style:'margin-top:6px',text:p.name}));
-    bs.forEach(b=>box.append(el('label',{class:'chk'},el('input',{type:'checkbox',...(set.has(b.id)?{checked:''}:{}),on:{change:e=>e.target.checked?set.add(b.id):set.delete(b.id)}}),`${bl(b)} (${b.day})`)))});
-  return{node:box,get:()=>[...set]};
+    bs.forEach(b=>{const i=el('input',{type:'checkbox',...(set.has(b.id)?{checked:''}:{}),on:{change:e=>e.target.checked?set.add(b.id):set.delete(b.id)}});cb[b.id]=i;box.append(el('label',{class:'chk'},i,`${bl(b)} (${b.day})`))})});
+  return{node:box,get:()=>[...set],set:ids=>{set.clear();ids.forEach(id=>set.add(id));Object.entries(cb).forEach(([id,i])=>i.checked=set.has(id))}};
 }
 const SUF='@1.bingoo',CS={open:false,q:'',f:'all',pg:0,show:false,edit:null};
 const toEmail=u=>{u=u.trim().toLowerCase();return u.includes('@')?u:u+SUF};
 const uname=u=>(u.email||'').replace(SUF,'');
 const gen=()=>{const a='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';let r='';for(const x of crypto.getRandomValues(new Uint8Array(10)))r+=a[x%a.length];return r};
 async function mkUser(name,un,pw,ids,code=''){const em=toEmail(un);const c=await createUserWithEmailAndPassword(sec,em,pw);await signOut(sec);
-  await setDoc(D('users',c.user.uid),{name,email:em,branchIds:ids,active:true,code:String(code||'').trim()});await setDoc(D('creds',c.user.uid),{password:pw})}
+  await setDoc(D('users',c.user.uid),{name,email:em,branchIds:ids,active:true,code:String(code||'').trim()});await setDoc(D('creds',c.user.uid),{password:pw});return c.user.uid}
 async function asUser(u,fn){const pw=(S.creds.find(c=>c.id===u.id)||{}).password;if(!pw)throw new Error('كلمة المرور غير مخزنة لهذا الحساب');
   await signInWithEmailAndPassword(sec,u.email,pw);try{await fn(sec.currentUser)}finally{await signOut(sec)}}
 function coordAdmin(){
@@ -160,9 +160,9 @@ function coordAdmin(){
   const sel=el('select',{on:{change:e=>{CS.f=e.target.value;CS.pg=0;rer()}}},[['all','الكل'],['on','نشط'],['off','موقوف']].map(([v,t])=>{const o=el('option',{value:v,text:t});if(CS.f===v)o.selected=true;return o}));
   box.append(el('div',{class:'c'},el('div',{class:'r'},el('input',{placeholder:'🔍 بحث بالاسم أو المستخدم',value:CS.q,on:{change:e=>{CS.q=e.target.value;CS.pg=0;rer()}}}),sel,el('button',{class:'s',text:CS.show?'🙈 إخفاء كلمات المرور':'👁 إظهار كلمات المرور',on:{click:()=>{CS.show=!CS.show;rer()}}}),el('button',{class:'p',text:CS.open?'إغلاق':'+ إضافة منسق',on:{click:()=>{CS.open=!CS.open;rer()}}}))));
   if(CS.open){
-    const nm=el('input',{placeholder:'الاسم'}),un=el('input',{placeholder:'اسم المستخدم (مثلاً adh558)',dir:'ltr',autocapitalize:'none'}),pw=el('input',{placeholder:'كلمة المرور (6 على الأقل)',dir:'ltr'}),cd=el('input',{placeholder:'كود المندوب (اختياري، لربطه بملف خط السير)'}),cl=checklist([]),bk=el('textarea',{rows:'4',dir:'ltr',placeholder:'adh558,Pass1234\nadh559,Pass5678\n(أو: الاسم,المستخدم,الباسورد)'});
+    const nm=el('input',{placeholder:'الاسم'}),un=el('input',{placeholder:'اسم المستخدم (مثلاً adh558)',dir:'ltr',autocapitalize:'none'}),pw=el('input',{placeholder:'كلمة المرور (6 على الأقل)',dir:'ltr'}),cd=el('input',{placeholder:'كود المندوب (اختياري، لربطه بملف خط السير)',on:{input:e=>{const c=e.target.value.trim(),ids=[...new Set(S.routes.filter(r=>r.projectId===S.pid&&String(r.merchCode||'')===c).flatMap(r=>r.branchIds||[]))];if(c)cl.set(ids)}}}),cl=checklist([]),bk=el('textarea',{rows:'4',dir:'ltr',placeholder:'adh558,Pass1234\nadh559,Pass5678\n(أو: الاسم,المستخدم,الباسورد)'});
     box.append(el('div',{class:'c'},el('h2',{text:'منسق جديد'}),nm,el('div',{style:'height:6px'}),un,el('div',{style:'height:6px'}),cd,el('div',{style:'height:6px'}),el('div',{class:'r'},pw,el('button',{text:'توليد',on:{click:()=>pw.value=gen()}})),el('label',{text:'الفروع المسموح بها (تنطبق على الفردي والجماعي)'}),cl.node,
-      el('button',{class:'p',style:'margin-top:10px',text:'إنشاء الحساب',on:{click:()=>ok(async()=>{if(!un.value.trim()||pw.value.length<6)return toast('اسم المستخدم وكلمة المرور (6 على الأقل) مطلوبين');await mkUser(nm.value.trim()||un.value.trim(),un.value,pw.value,cl.get(),cd.value);nm.value=un.value=pw.value=cd.value='';toast('تم الإنشاء')})}}),
+      el('button',{class:'p',style:'margin-top:10px',text:'إنشاء الحساب',on:{click:()=>ok(async()=>{if(!un.value.trim()||pw.value.length<6)return toast('اسم المستخدم وكلمة المرور (6 على الأقل) مطلوبين');const code=cd.value.trim(),uid=await mkUser(nm.value.trim()||un.value.trim(),un.value,pw.value,cl.get(),code);if(code)for(const r of S.routes.filter(r=>r.projectId===S.pid&&String(r.merchCode||'')===code))await updateDoc(D('routes',r.id),{coordUids:arrayUnion(uid)});nm.value=un.value=pw.value=cd.value='';toast('تم الإنشاء')})}}),
       el('label',{text:'إضافة جماعية: سطر لكل منسق'}),bk,
       el('button',{style:'margin-top:8px',text:'إنشاء الكل',on:{click:async()=>{const out=[];for(const ln of bk.value.split('\n').map(x=>x.trim()).filter(Boolean)){const p=ln.split(/[,\t]/).map(x=>x.trim());const[n,u,w]=p.length>=3?p:[p[0],p[0],p[1]];try{if(!u||!w||w.length<6)throw new Error('بيانات ناقصة');await mkUser(n,u,w,cl.get())}catch(e){out.push((u||ln)+': '+(e.code==='auth/email-already-in-use'?'مستخدم':(e.message||e)))}}toast(out.length?'لم تتم الإضافة:\n'+out.join('\n'):'تمت إضافة الكل');bk.value=''}}})));
   }
