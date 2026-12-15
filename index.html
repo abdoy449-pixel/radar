@@ -45,7 +45,7 @@ th{position:sticky;top:0;z-index:1}table tr:nth-child(even) td{background:color-
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import{getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword,deleteUser,updatePassword}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import{getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,getDoc,onSnapshot,query,where,documentId,writeBatch,arrayUnion}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,getDoc,getDocs,onSnapshot,query,where,documentId,writeBatch,arrayUnion}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const CFG={apiKey:"AIzaSyCsCKBL2EKuErRUwaSaZtBhzxd3_MvjC1k",authDomain:"radar-8976b.firebaseapp.com",projectId:"radar-8976b",storageBucket:"radar-8976b.firebasestorage.app",messagingSenderId:"978881226924",appId:"1:978881226924:web:c2452c389b67ff71e9d709"};
 const ADMIN="abdoy449@gmail.com";
 const app=initializeApp(CFG),auth=getAuth(app),db=getFirestore(app);
@@ -107,7 +107,7 @@ function login(){
 function render(){
   const a=$('#app');a.className='';a.textContent='';
   const nm=S.admin?'المدير':S.me.name,gp=S.admin&&S.projects.length?el('select',{class:'gs',title:'المشروع',on:{change:e=>{S.pid=e.target.value;render()}}},S.projects.map(p=>{const o=el('option',{value:p.id,text:p.name});if(p.id===S.pid)o.selected=true;return o})):'';
-  const top=el('div',{class:'gb'},gp,S.admin?el('button',{class:'s',title:'تصدير الحضور',on:{click:()=>expAtt()}},ico('download',16),'⬇ الحضور والمرتبات'):'',el('div',{class:'um'},el('span',{class:'av',text:(nm||'?').trim()[0]||'?'}),el('span',{text:nm}),el('button',{class:'s',title:'خروج',on:{click:()=>signOut(auth)}},ico('logout',16),'خروج')));
+  const top=el('div',{class:'gb'},gp,S.admin?el('input',{type:'date',title:'من تاريخ',value:AT.from,style:'width:130px;flex:0 0 auto',on:{change:e=>AT.from=e.target.value}}):'',S.admin?el('input',{type:'date',title:'إلى تاريخ',value:AT.to,style:'width:130px;flex:0 0 auto',on:{change:e=>AT.to=e.target.value}}):'',S.admin?el('button',{class:'s',title:'تصدير الحضور',on:{click:()=>expAtt()}},ico('download',16),'⬇ الحضور والمرتبات'):'',el('div',{class:'um'},el('span',{class:'av',text:(nm||'?').trim()[0]||'?'}),el('span',{text:nm}),el('button',{class:'s',title:'خروج',on:{click:()=>signOut(auth)}},ico('logout',16),'خروج')));
   a.append(top);
   if(!S.admin)return a.append(coordView());
   const TABS=[['today','dash','اليوم'],['proj','folder','المشاريع'],['coord','users','المنسقين'],['route','route','خطوط السير'],['week','week','الجدول الأسبوعي'],['plan','calendar','خطة يوم'],['tpl','file','القوالب'],['vis','clip','الزيارات'],['rep','table','التقارير'],['an','chart','التحليل'],['map','map','الخريطة'],['live','live','الآن']];
@@ -445,7 +445,7 @@ function editCoord(u){
       await updateDoc(D('users',u.id),{name:nm.value.trim(),code:cdd.value.trim(),branchIds:cc.get()});closeDrawer();toast('تم الحفظ')}catch(e){toast(e.message||e)}}}}));
 }
 /* ---------- Out of Stock export ---------- */
-const V={day:ymd(),q:''};
+const V={day:ymd(),q:''},AT={from:ymd(Date.now()-30*864e5),to:ymd()};
 async function expOOS(vs){
   const br=Object.fromEntries(S.branches.map(b=>[b.id,b])),pj=Object.fromEntries(S.projects.map(p=>[p.id,p])),prod=(v,i)=>S.products.find(p=>p.projectId===v.projectId&&((i.code&&p.code===i.code)||p.name===i.name))||{};
   const head=['Date','Time','Rep','Client','Teams','Client Code','Client Local Name','Chain','Channel','Region','City','Category','Product','SKU','Barcode','Brand','MSL','Company','Photos','Media','Available','Unavailable','Snapshot%','Unavailable%','Facade Photo','Before Photo','After Photo'],p2=n=>String(n).padStart(2,'0'),rows=[];
@@ -459,15 +459,20 @@ async function expOOS(vs){
 }
 async function expAtt(){
   if(!S.admin)return;
+  const from=AT.from||ymd(S.from),to=AT.to||ymd();
+  if(from>to)return toast('تاريخ «من» لازم يكون قبل «إلى»');
   const head=['التاريخ','اليوم','كود المنسق','اسم المنسق','الشركة','المشروع','المنطقة','المشرف','وقت الحضور','وقت الانصراف','عدد الفروع التي تمت زيارتها','إجمالي ساعات العمل','حالة الحضور','دقائق التأخير','ساعات إضافية','موقع الحضور','موقع الانصراف','ملاحظات'];
   const us=Object.fromEntries(S.users.map(u=>[u.id,u])),ps=Object.fromEntries(S.projects.map(p=>[p.id,p])),bs=Object.fromEntries(S.branches.map(b=>[b.id,b])),g={};
+  const pb=new Set(S.branches.filter(b=>b.projectId===S.pid).map(b=>b.id)),inProj=u=>!S.pid||(u.branchIds||[]).some(id=>pb.has(id));
+  let days,visits;
+  try{const [a,b]=await Promise.all([getDocs(query(C('days'),where('date','>=',from),where('date','<=',to))),getDocs(query(C('visits'),where('startTs','>=',new Date(from+'T00:00:00').getTime()),where('startTs','<=',new Date(to+'T23:59:59.999').getTime())))]);days=a.docs.map(s=>({id:s.id,...s.data()}));visits=b.docs.map(s=>({id:s.id,...s.data()}))}catch(e){return err(e)}
   const add=(date,uid)=>{const k=date+'|'+uid;return g[k]=g[k]||{date,uid,vs:[],d:null}};
-  S.days.forEach(d=>{if(d.date)add(d.date,d.coordUid).d=d});
-  S.visits.forEach(v=>add(ymd(v.startTs),v.coordUid).vs.push(v));
+  days.forEach(d=>{if(d.date&&inProj(us[d.coordUid]||{}))add(d.date,d.coordUid).d=d});
+  visits.forEach(v=>{if(!S.pid||v.projectId===S.pid)add(ymd(v.startTs),v.coordUid).vs.push(v)});
   const rows=Object.values(g).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.uid).localeCompare(String(b.uid))).map(x=>{
     const d=x.d||{},u=us[x.uid]||{},ok=v=>v.status==='closed'&&!needsRv(v),cvs=x.vs.filter(ok).sort((a,b)=>a.startTs-b.startTs);
     const first=cvs[0]||x.vs.slice().sort((a,b)=>a.startTs-b.startTs)[0]||{},last=cvs.slice().reverse()[0]||x.vs.slice().sort((a,b)=>b.startTs-a.startTs)[0]||{};
-    const p=ps[first.projectId]||{},dt=new Date(x.date+'T00:00:00'),inTs=d.startTs||first.startTs,outTs=d.endTs||last.endTs||null;
+    const pid=first.projectId||(S.branches.find(b=>(u.branchIds||[]).includes(b.id))||{}).projectId||S.pid,p=ps[pid]||{},dt=new Date(x.date+'T00:00:00'),inTs=d.startTs||first.startTs,outTs=d.endTs||last.endTs||null;
     const loc=(la,lo)=>la==null||lo==null?'':la+', '+lo;
     const ms=cvs.reduce((a,v)=>a+Math.max(0,(v.endTs||outTs||v.startTs)-v.startTs),0);
     return[x.date,DAYS[(dt.getDay()+1)%7],u.code||'',u.name||first.coordName||'',p.company||'',p.name||'',
@@ -478,8 +483,8 @@ async function expAtt(){
       loc(d.endLat!=null?d.endLat:last.endLat,d.endLat!=null?d.endLng:last.endLng),
       [...new Set(cvs.map(v=>v.notes||'').filter(Boolean))].join(' | ')];
   });
-  if(!rows.length)return toast('لا توجد أيام أو زيارات مسجّلة في الفترة الحالية');
-  const name='attendance_'+ymd()+'.xlsx';
+  if(!rows.length)return toast('لا توجد أيام أو زيارات مسجّلة في الفترة/المشروع المختار');
+  const pn=(ps[S.pid]||{}).name||'',name='attendance_'+from+'_'+to+(pn?'_'+pn:'')+'.xlsx';
   try{await loadX();const ws=XLSX.utils.aoa_to_sheet([head,...rows]);ws['!cols']=[12,10,12,20,20,20,18,14,12,12,18,14,14,12,12,24,24,30].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');XLSX.writeFile(wb,name)}
   catch(e){csv(name.replace('.xlsx','.csv'),head,rows);toast('تعذّر تحميل مكتبة Excel، نزّلت CSV بدلاً منه')}
 }
