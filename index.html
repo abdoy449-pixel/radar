@@ -585,15 +585,15 @@ function todayView(){
   const box=el('div'),td=ymd(),now=Date.now(),us=S.users.filter(u=>u.active!==false);
   const rows=us.map(u=>{const ids=todayIdsFor(u).filter(id=>S.branches.some(b=>b.id===id)),vs=S.visits.filter(v=>v.coordUid===u.id&&ymd(v.startTs)===td),open=S.visits.find(v=>v.coordUid===u.id&&v.status==='open'),lv=S.live.find(x=>x.id===u.id),lf=S.leaves.find(x=>x.id===u.id+'_'+td),dy=S.days.find(x=>x.id===u.id+'_'+td);
     const done=new Set(vs.filter(v=>v.status==='closed'&&ids.includes(v.branchId)).map(v=>v.branchId)).size,ms=vs.filter(v=>!needsRv(v)).reduce((a,v)=>a+((v.endTs||now)-v.startTs),0),forgot=!!open&&(now-open.startTs)/36e5>FG.h;
-    const status=lf?lf.type:open?(forgot?'منسية':'في زيارة'):(lv&&now-lv.ts<6e5)?'متصل':(vs.length||dy)?'غير متصل':'لم يبدأ';return{u,ids,done,ms,open,lv,lf,dy,forgot,status}});
+    const started=!!(dy||vs.length),status=started?(open?(forgot?'منسية':'في زيارة'):(lv&&now-lv.ts<6e5)?'متصل':'غير متصل'):(lf?lf.type:'لم يبدأ');return{u,ids,done,ms,open,lv,lf,dy,forgot,started,status}});
   const W={'منسية':0,'لم يبدأ':1,'غياب':2,'في زيارة':3,'متصل':4,'غير متصل':5,'إجازة':6};rows.sort((a,b)=>W[a.status]-W[b.status]||a.u.name.localeCompare(b.u.name));
-  box.append(el('div',{class:'r',style:'gap:8px;margin-bottom:12px'},kpi('المنسقون',rows.length),kpi('بدأوا',rows.filter(r=>r.status!=='لم يبدأ'&&!r.lf).length),kpi('لم يبدأوا',rows.filter(r=>r.status==='لم يبدأ').length),kpi('في زيارة',rows.filter(r=>r.open).length),kpi('زيارات منسية',rows.filter(r=>r.forgot).length)));
+  box.append(el('div',{class:'r',style:'gap:8px;margin-bottom:12px'},kpi('المنسقون',rows.length),kpi('بدأوا',rows.filter(r=>r.started).length),kpi('لم يبدأوا',rows.filter(r=>r.status==='لم يبدأ').length),kpi('في زيارة',rows.filter(r=>r.open).length),kpi('زيارات منسية',rows.filter(r=>r.forgot).length)));
   const c=el('div',{class:'c'});box.append(c);
   c.append(el('h2',{text:'متابعة اليوم · '+td}),el('div',{class:'r',style:'margin-bottom:8px'},el('span',{class:'m',text:'تُعتبر الزيارة منسية بعد (ساعات، 4 على الأقل):'}),el('input',{type:'number',min:'4',value:FG.h,style:'max-width:90px',on:{change:e=>{FG.h=Math.max(4,+e.target.value||4);try{localStorage.setItem('forgotH',FG.h)}catch(_){}render()}}})));
   const t=el('table'),h=el('tr');['المنسق','الحالة','فروع اليوم','الساعات','بدأ يومه','آخر ظهور','الزيارة المفتوحة','إجراء'].forEach(x=>h.append(el('th',{text:x})));t.append(h);
   rows.forEach(r=>{const tr=el('tr'),m=r.lv?Math.round((now-r.lv.ts)/6e4):null;
     [r.u.name,r.status,r.ids.length?r.done+'/'+r.ids.length:'—',fmtH(r.ms),r.dy?tfm(r.dy.startTs)+(r.dy.endTs?' ← '+tfm(r.dy.endTs):''):'—',r.lv?(m<1?'الآن':m<60?'منذ '+m+' د':tfm(r.lv.ts)):'—',r.open?r.open.branchName+' · '+fmtH(now-r.open.startTs):''].forEach(x=>tr.append(el('td',{text:x})));
-    tr.append(el('td',{},r.open?el('button',{class:'d s',text:'قفل',on:{click:()=>adminClose(r.open)}}):'',' ',el('button',{class:'s',text:r.lf?'إلغاء '+r.lf.type:'إجازة/غياب',on:{click:()=>leaveDrawer(r)}})));t.append(tr)});
+    tr.append(el('td',{},r.open?el('button',{class:'d s',text:'قفل',on:{click:()=>adminClose(r.open)}}):'',' ',r.started?'':el('button',{class:'s',text:r.lf?'إلغاء '+r.lf.type:'إجازة/غياب',on:{click:()=>leaveDrawer(r)}})));t.append(tr)});
   c.append(rows.length?el('div',{class:'w'},t):empty('لا يوجد منسقون نشطون.'));return box;
 }
 function lateCard(open){if((Date.now()-open.startTs)/36e5<FG.h)return '';
