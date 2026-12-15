@@ -107,7 +107,7 @@ function login(){
 function render(){
   const a=$('#app');a.className='';a.textContent='';
   const nm=S.admin?'المدير':S.me.name,gp=S.admin&&S.projects.length?el('select',{class:'gs',title:'المشروع',on:{change:e=>{S.pid=e.target.value;render()}}},S.projects.map(p=>{const o=el('option',{value:p.id,text:p.name});if(p.id===S.pid)o.selected=true;return o})):'';
-  const top=el('div',{class:'gb'},gp,el('div',{class:'um'},el('span',{class:'av',text:(nm||'?').trim()[0]||'?'}),el('span',{text:nm}),el('button',{class:'s',title:'خروج',on:{click:()=>signOut(auth)}},ico('logout',16),'خروج')));
+  const top=el('div',{class:'gb'},gp,S.admin?el('button',{class:'s',title:'تصدير الحضور',on:{click:()=>expAtt()}},ico('download',16),'⬇ الحضور والمرتبات'):'',el('div',{class:'um'},el('span',{class:'av',text:(nm||'?').trim()[0]||'?'}),el('span',{text:nm}),el('button',{class:'s',title:'خروج',on:{click:()=>signOut(auth)}},ico('logout',16),'خروج')));
   a.append(top);
   if(!S.admin)return a.append(coordView());
   const TABS=[['today','dash','اليوم'],['proj','folder','المشاريع'],['coord','users','المنسقين'],['route','route','خطوط السير'],['week','week','الجدول الأسبوعي'],['plan','calendar','خطة يوم'],['tpl','file','القوالب'],['vis','clip','الزيارات'],['rep','table','التقارير'],['an','chart','التحليل'],['map','map','الخريطة'],['live','live','الآن']];
@@ -455,6 +455,32 @@ async function expOOS(vs){
   if(!rows.length)return toast('لا توجد زيارات مقفولة في الفلتر الحالي');
   const name='Out_of_Stock_'+(V.day||ymd())+'.xlsx';
   try{await loadX();const ws=XLSX.utils.aoa_to_sheet([head,...rows]);rows.forEach((r,i)=>[24,25,26].forEach(c=>{if(r[c])ws[XLSX.utils.encode_cell({r:i+1,c})]={t:'s',v:'عرض',l:{Target:r[c]}}}));ws['!cols']=[10,9,26,28,8,10,14,16,8,14,12,12,34,6,10,14,12,10,8,8,10,12,10,12,12,12,12].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');XLSX.writeFile(wb,name)}
+  catch(e){csv(name.replace('.xlsx','.csv'),head,rows);toast('تعذّر تحميل مكتبة Excel، نزّلت CSV بدلاً منه')}
+}
+async function expAtt(){
+  if(!S.admin)return;
+  const head=['التاريخ','اليوم','كود المنسق','اسم المنسق','الشركة','المشروع','المنطقة','المشرف','وقت الحضور','وقت الانصراف','عدد الفروع التي تمت زيارتها','إجمالي ساعات العمل','حالة الحضور','دقائق التأخير','ساعات إضافية','موقع الحضور','موقع الانصراف','ملاحظات'];
+  const us=Object.fromEntries(S.users.map(u=>[u.id,u])),ps=Object.fromEntries(S.projects.map(p=>[p.id,p])),bs=Object.fromEntries(S.branches.map(b=>[b.id,b])),g={};
+  const add=(date,uid)=>{const k=date+'|'+uid;return g[k]=g[k]||{date,uid,vs:[],d:null}};
+  S.days.forEach(d=>{if(d.date)add(d.date,d.coordUid).d=d});
+  S.visits.forEach(v=>add(ymd(v.startTs),v.coordUid).vs.push(v));
+  const rows=Object.values(g).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.uid).localeCompare(String(b.uid))).map(x=>{
+    const d=x.d||{},u=us[x.uid]||{},ok=v=>v.status==='closed'&&!needsRv(v),cvs=x.vs.filter(ok).sort((a,b)=>a.startTs-b.startTs);
+    const first=cvs[0]||x.vs.slice().sort((a,b)=>a.startTs-b.startTs)[0]||{},last=cvs.slice().reverse()[0]||x.vs.slice().sort((a,b)=>b.startTs-a.startTs)[0]||{};
+    const p=ps[first.projectId]||{},dt=new Date(x.date+'T00:00:00'),inTs=d.startTs||first.startTs,outTs=d.endTs||last.endTs||null;
+    const loc=(la,lo)=>la==null||lo==null?'':la+', '+lo;
+    const ms=cvs.reduce((a,v)=>a+Math.max(0,(v.endTs||outTs||v.startTs)-v.startTs),0);
+    return[x.date,DAYS[(dt.getDay()+1)%7],u.code||'',u.name||first.coordName||'',p.company||'',p.name||'',
+      [...new Set(cvs.map(v=>(bs[v.branchId]||{}).gov||'').filter(Boolean))].join('، '),p.supervisor||'',
+      inTs?tfm(inTs):'',outTs?tfm(outTs):'',new Set(cvs.map(v=>v.branchId)).size,(ms/36e5).toFixed(2),
+      !inTs?'':!outTs?'لم ينه يومه':'حضر','','',
+      loc(d.startLat!=null?d.startLat:first.startLat,d.startLat!=null?d.startLng:first.startLng),
+      loc(d.endLat!=null?d.endLat:last.endLat,d.endLat!=null?d.endLng:last.endLng),
+      [...new Set(cvs.map(v=>v.notes||'').filter(Boolean))].join(' | ')];
+  });
+  if(!rows.length)return toast('لا توجد أيام أو زيارات مسجّلة في الفترة الحالية');
+  const name='attendance_'+ymd()+'.xlsx';
+  try{await loadX();const ws=XLSX.utils.aoa_to_sheet([head,...rows]);ws['!cols']=[12,10,12,20,20,20,18,14,12,12,18,14,14,12,12,24,24,30].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');XLSX.writeFile(wb,name)}
   catch(e){csv(name.replace('.xlsx','.csv'),head,rows);toast('تعذّر تحميل مكتبة Excel، نزّلت CSV بدلاً منه')}
 }
 /* ---------- Visit photos ---------- */
