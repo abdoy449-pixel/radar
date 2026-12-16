@@ -272,7 +272,7 @@ function repView(){
 const CO={ord:null,d:{}},PL={date:'',uid:'',vals:{}},AN={t:''},MP={el:null,map:null,g:null,fit:false};
 const ymd=t=>{const d=t?new Date(t):new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
 PL.date=ymd();
-async function nearest(){try{const p=await pos(),mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)&&b.lat!=null),plan=S.plans.find(x=>x.date===ymd()),pl=plan?plan.branchIds:routeIds();
+async function nearest(){try{const p=await pos(),mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)&&b.lat!=null),pl=routeIds();
   CO.d={};mine.forEach(b=>CO.d[b.id]=dist(p.lat,p.lng,b.lat,b.lng));
   let cur=p,left=mine.filter(b=>!pl.length||pl.includes(b.id)),ord=[];
   while(left.length){left.sort((a,b)=>dist(cur.lat,cur.lng,a.lat,a.lng)-dist(cur.lat,cur.lng,b.lat,b.lng));const n=left.shift();ord.push(n.id);cur=n}
@@ -427,7 +427,7 @@ async function commitRouteSheet(){
       if(uids.length)await syncAccess(r.ids,uids)}
     toast('تم استيراد '+n+' فرع وتقسيمهم على '+Object.keys(routes).filter(Boolean).length+' منسق');RI.on=false;render()}catch(e){err(e)}
 }
-const routeIds=()=>{const d=DAYS[(new Date().getDay()+1)%7],o=[],w=S.sched&&S.sched.days&&S.sched.days[d];if(w&&w.length)return[...w];S.routes.filter(r=>r.active!==false&&(r.days||[]).map(fixDay).includes(d)).forEach(r=>(r.branchIds||[]).forEach(id=>{if(!o.includes(id))o.push(id)}));return o};
+const routeIds=()=>{const d=DAYS[(new Date().getDay()+1)%7],o=[];S.routes.filter(r=>r.active!==false&&(r.days||[]).map(fixDay).includes(d)).forEach(r=>(r.branchIds||[]).forEach(id=>{if(!o.includes(id))o.push(id)}));return o};
 const copyCtl=t=>{const sel=el('select',{style:'width:auto;max-width:110px;padding:4px'},S.projects.map(p=>{const o=el('option',{value:p.id,text:p.name});if(p.id===t.projectId)o.selected=true;return o}));
   return [sel,el('button',{class:'s',text:'📄 نسخ',on:{click:async()=>{const {id,...d}=t,same=sel.value===t.projectId;try{await addDoc(C('templates'),{...d,projectId:sel.value,name:same?t.name+' (نسخة)':t.name,...(same?{}:{chains:[],govs:[],families:[]})});toast('تم النسخ')}catch(e){err(e)}}}})]};
 async function syncAccess(ids,uids){for(const uid of uids)for(let i=0;i<ids.length;i+=400)await updateDoc(D('users',uid),{branchIds:arrayUnion(...ids.slice(i,i+400))})}
@@ -435,7 +435,7 @@ function routeView(){
   const box=el('div');if(!S.projects.length){box.append(el('div',{class:'c m',text:'أضف مشروعاً أولاً.'}));return box}
   
   const ri=el('input',{type:'file',accept:'.xlsx,.xls,.csv',style:'display:none',on:{change:async e=>{const f=e.target.files[0];e.target.value='';if(f){try{await readRouteSheet(f)}catch(x){toast(x.message||x)}}}}});
-  const list=el('div',{class:'c'},el('div',{class:'r'},el('h2',{text:'خطوط السير'}),el('button',{class:'s',title:'استيراد شيت خطة',on:{click:()=>ri.click()}},ico('download',16),'📥 استيراد شيت'),ri,el('button',{class:'p s',text:'+ خط سير جديد',on:{click:()=>{Object.assign(RT,{open:true,id:null,name:'',branchIds:[],days:[],coords:[],q:''});render()}}})));
+  const list=el('div',{class:'c'},el('div',{class:'r'},el('h2',{text:'خطوط السير'}),el('button',{class:'s',title:'استيراد شيت خطة',on:{click:()=>ri.click()}},ico('download',16),'📥 استيراد شيت'),el('button',{class:'d s',title:'مسح كل خطوط السير',on:{click:async()=>{const rs=S.routes.filter(r=>r.projectId===S.pid);if(!rs.length)return toast('لا توجد خطوط سير للمشروع المختار');if(!await confirmBox('مسح كل خطوط السير للمشروع المختار؟ ('+rs.length+' خط)'))return;try{const b=writeBatch(db);rs.forEach(r=>b.delete(D('routes',r.id)));await b.commit();toast('تم مسح '+rs.length+' خط سير')}catch(e){err(e)}}}},'🗑 مسح كل الخطوط'),ri,el('button',{class:'p s',text:'+ خط سير جديد',on:{click:()=>{Object.assign(RT,{open:true,id:null,name:'',branchIds:[],days:[],coords:[],q:''});render()}}})));
   S.routes.filter(r=>r.projectId===S.pid).forEach(r=>list.append(el('div',{class:'i'},el('div',{class:'n'},el('div',{text:r.name}),
     el('div',{class:'m',text:((r.days||[]).join('، ')||'بدون أيام')+' · '+(r.branchIds||[]).length+' فرع · '+((r.coordUids||[]).map(id=>(S.users.find(u=>u.id===id)||{}).name).filter(Boolean).join('، ')||'بدون منسق')+(r.active===false?' · موقوف':'')})),
     el('button',{class:'s',text:'✏️',on:{click:()=>{Object.assign(RT,{open:true,id:r.id,name:r.name,branchIds:[...(r.branchIds||[])],days:[...(r.days||[])],coords:[...(r.coordUids||[])],q:''});render()}}}),
@@ -553,12 +553,12 @@ let SMR=null;
 const fmtH=ms=>{const m=Math.floor(Math.max(0,ms)/60000);return Math.floor(m/60)+' س '+(m%60)+' د'};
 const greet=()=>{const h=new Date().getHours(),n=((S.me&&S.me.name)||'').trim().split(/\s+/)[0];return(h<12?'صباح الخير':'مساء الخير')+(n?' يا '+n:'')+' 👋'};
 function dayStats(){
-  const td=ymd(),plan=S.plans.find(p=>p.date===td),mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)),has=id=>S.branches.some(b=>b.id===id),t=DAYS[(new Date().getDay()+1)%7];
-  let ids=plan?plan.branchIds:routeIds();if(!ids.length)ids=mine.filter(b=>b.day===t).map(b=>b.id);ids=ids.filter(has);
-  const sc=S.sched&&S.sched.days;let wk=[];
-  if(sc&&DAYS.some(d=>(sc[d]||[]).length))wk=DAYS.flatMap(d=>sc[d]||[]);
-  else if(S.routes.some(r=>r.active!==false))wk=S.routes.filter(r=>r.active!==false).flatMap(r=>r.branchIds||[]);
-  else{const lg=mine.filter(b=>b.day).map(b=>b.id);wk=lg.length?lg:mine.map(b=>b.id)}
+  const td=ymd(),mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)),has=id=>S.branches.some(b=>b.id===id),t=DAYS[(new Date().getDay()+1)%7];
+  let ids=routeIds();if(!ids.length)ids=mine.filter(b=>b.day===t).map(b=>b.id);ids=ids.filter(has);
+  let wk=[];
+  if(S.routes.some(r=>r.active!==false))wk=S.routes.filter(r=>r.active!==false).flatMap(r=>r.branchIds||[]);
+  else{const sc=S.sched&&S.sched.days;if(sc&&DAYS.some(d=>(sc[d]||[]).length))wk=DAYS.flatMap(d=>sc[d]||[]);
+  else{const lg=mine.filter(b=>b.day).map(b=>b.id);wk=lg.length?lg:mine.map(b=>b.id)}}
   wk=[...new Set([...wk,...ids])].filter(has);
   const ws=new Date();ws.setHours(0,0,0,0);ws.setDate(ws.getDate()-((ws.getDay()+1)%7));
   const today=S.visits.filter(v=>ymd(v.startTs)===td),week=S.visits.filter(v=>v.startTs>=ws.getTime()),cnt=(arr,list)=>new Set(arr.filter(v=>v.status==='closed'&&list.includes(v.branchId)).map(v=>v.branchId)).size;
@@ -607,9 +607,8 @@ function weekView(){
 const MAXH=8,FG={h:4};try{FG.h=Math.max(4,+localStorage.getItem('forgotH')||4)}catch(e){}
 const needsRv=v=>!v.reviewed&&(v.lateClose||(v.endTs&&(v.endTs-v.startTs)>MAXH*36e5));
 const tfm=t=>new Date(t).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}),toLocal=t=>new Date(t-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
-function todayIdsFor(u){const td=ymd(),t=DAYS[(new Date().getDay()+1)%7],pl=S.plans.find(p=>p.date===td&&p.coordUid===u.id);if(pl)return pl.branchIds;
-  const sc=S.schedules.find(x=>x.id===u.id),w=sc&&sc.days&&sc.days[t];if(w&&w.length)return w;
-  const o=[];S.routes.filter(r=>r.active!==false&&(r.coordUids||[]).includes(u.id)&&(r.days||[]).map(fixDay).includes(t)).forEach(r=>(r.branchIds||[]).forEach(id=>{if(!o.includes(id))o.push(id)}));return o}
+function todayIdsFor(u){const t=DAYS[(new Date().getDay()+1)%7],o=[];
+  S.routes.filter(r=>r.active!==false&&(r.coordUids||[]).includes(u.id)&&(r.days||[]).map(fixDay).includes(t)).forEach(r=>(r.branchIds||[]).forEach(id=>{if(!o.includes(id))o.push(id)}));return o}
 function adminClose(v){
   const lv=S.live.find(x=>x.id===v.coordUid),def=v.endTs||(lv&&lv.ts>v.startTs&&lv.ts<=Date.now()?lv.ts:Math.min(Date.now(),v.startTs+36e5)),en=el('input',{type:'datetime-local',value:toLocal(def)}),nt=el('input',{placeholder:'ملاحظة (اختياري)',value:v.adminNote||''});
   openDrawer('ضبط وقت خروج الزيارة',el('div',{},el('div',{class:'m',text:v.coordName+' · '+v.branchName}),el('div',{class:'m',text:'بدأت: '+fmt(v.startTs)}),el('label',{text:'وقت الخروج الفعلي'}),en,el('label',{text:'ملاحظة'}),nt,
@@ -706,10 +705,10 @@ function coordView(){
       lateCard(open),photoCard(open),rows.map(r=>r.node),el('label',{text:'ملاحظات'}),nt,btn));box.append(...tplForms(open));box.append(perfCard());
     return box;
   }
-  const td=ymd(),plan=S.plans.find(p=>p.date===td),pl=plan?plan.branchIds:routeIds(),doneT=id=>S.visits.some(v=>v.branchId===id&&ymd(v.startTs)===td),
+  const td=ymd(),pl=routeIds(),doneT=id=>S.visits.some(v=>v.branchId===id&&ymd(v.startTs)===td),
     rank=b=>{if(CO.ord){const i=CO.ord.indexOf(b.id);return i<0?1e6:i}return pl.includes(b.id)?pl.indexOf(b.id):1e6};
   const mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)).sort((a,b)=>rank(a)-rank(b)||(b.day===today)-(a.day===today)||DAYS.indexOf(a.day)-DAYS.indexOf(b.day)||a.order-b.order);
-  box.append(el('div',{class:'c'},el('div',{class:'m',text:`اليوم: ${today} · 📍 يتم تسجيل موقعك وبيانات جهازك أثناء استخدام التطبيق`}),el('div',{class:'r',style:'margin-top:8px'},el('button',{class:'s',text:'📍 رتّب الأقرب أولاً',on:{click:nearest}}),pl.length?el('span',{class:'m',text:`📅 خطة اليوم: ${pl.length} فروع`}):'')));
+  box.append(el('div',{class:'c'},el('div',{class:'m',text:`اليوم: ${today} · 📍 يتم تسجيل موقعك وبيانات جهازك أثناء استخدام التطبيق`}),el('div',{class:'r',style:'margin-top:8px'},el('button',{class:'s',text:'📍 رتّب الأقرب أولاً',on:{click:nearest}}),pl.length?el('span',{class:'m',text:`فروع اليوم من خط السير: ${pl.length}`}):'')));
   box.append(el('div',{class:'note',text:'ℹ️ افتح الزيارة فور دخولك الفرع (لازم تكون داخل نطاقه)، ولا تقفلها إلا بعد ما تخلّص شغلك وقبل ما تخرج. المدة بين الفتح والقفل هي وقتك الفعلي في الفرع، وعلى أساسها بتتحسب ساعات عملك.'}));
   if(!mine.length)box.append(el('div',{class:'c m',text:'لا توجد فروع مخصصة لك.'}));
   box.append(el('div',{class:'m',style:'margin:8px 2px;font-weight:600;color:var(--t)',text:pl.length?'فروع اليوم ('+pl.length+')':'لا توجد فروع مجدولة لك اليوم'}));
