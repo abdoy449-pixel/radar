@@ -427,7 +427,10 @@ async function commitRouteSheet(){
       if(uids.length)await syncAccess(r.ids,uids)}
     toast('تم استيراد '+n+' فرع وتقسيمهم على '+Object.keys(routes).filter(Boolean).length+' منسق');RI.on=false;render()}catch(e){err(e)}
 }
-const routeIds=()=>{const d=DAYS[(new Date().getDay()+1)%7],o=[];S.routes.filter(r=>r.active!==false&&(r.days||[]).map(fixDay).includes(d)).forEach(r=>(r.branchIds||[]).forEach(id=>{if(!o.includes(id))o.push(id)}));return o};
+const dayOf=b=>fixDay((b&&b.day)||'');
+const routeIds=(uid)=>{const d=DAYS[(new Date().getDay()+1)%7],o=[];
+  S.routes.filter(r=>r.active!==false&&(r.days||[]).map(fixDay).includes(d)&&(!uid||(r.coordUids||[]).includes(uid))).forEach(r=>(r.branchIds||[]).forEach(id=>{const b=S.branches.find(x=>x.id===id),bd=dayOf(b);if(bd&&bd!==d)return;if(!o.includes(id))o.push(id)}));
+  return o};
 const copyCtl=t=>{const sel=el('select',{style:'width:auto;max-width:110px;padding:4px'},S.projects.map(p=>{const o=el('option',{value:p.id,text:p.name});if(p.id===t.projectId)o.selected=true;return o}));
   return [sel,el('button',{class:'s',text:'📄 نسخ',on:{click:async()=>{const {id,...d}=t,same=sel.value===t.projectId;try{await addDoc(C('templates'),{...d,projectId:sel.value,name:same?t.name+' (نسخة)':t.name,...(same?{}:{chains:[],govs:[],families:[]})});toast('تم النسخ')}catch(e){err(e)}}}})]};
 async function syncAccess(ids,uids){for(const uid of uids)for(let i=0;i<ids.length;i+=400)await updateDoc(D('users',uid),{branchIds:arrayUnion(...ids.slice(i,i+400))})}
@@ -554,12 +557,12 @@ const fmtH=ms=>{const m=Math.floor(Math.max(0,ms)/60000);return Math.floor(m/60)
 const greet=()=>{const h=new Date().getHours(),n=((S.me&&S.me.name)||'').trim().split(/\s+/)[0];return(h<12?'صباح الخير':'مساء الخير')+(n?' يا '+n:'')+' 👋'};
 function dayStats(){
   const td=ymd(),mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)),has=id=>S.branches.some(b=>b.id===id),t=DAYS[(new Date().getDay()+1)%7];
-  let ids=routeIds();if(!ids.length)ids=mine.filter(b=>b.day===t).map(b=>b.id);ids=ids.filter(has);
+  let ids=routeIds();if(!ids.length)ids=mine.filter(b=>dayOf(b)===t).map(b=>b.id);ids=ids.filter(id=>mine.some(b=>b.id===id));
   let wk=[];
   if(S.routes.some(r=>r.active!==false))wk=S.routes.filter(r=>r.active!==false).flatMap(r=>r.branchIds||[]);
   else{const sc=S.sched&&S.sched.days;if(sc&&DAYS.some(d=>(sc[d]||[]).length))wk=DAYS.flatMap(d=>sc[d]||[]);
   else{const lg=mine.filter(b=>b.day).map(b=>b.id);wk=lg.length?lg:mine.map(b=>b.id)}}
-  wk=[...new Set([...wk,...ids])].filter(has);
+  wk=[...new Set([...wk,...ids])].filter(id=>mine.some(b=>b.id===id));
   const ws=new Date();ws.setHours(0,0,0,0);ws.setDate(ws.getDate()-((ws.getDay()+1)%7));
   const today=S.visits.filter(v=>ymd(v.startTs)===td),week=S.visits.filter(v=>v.startTs>=ws.getTime()),cnt=(arr,list)=>new Set(arr.filter(v=>v.status==='closed'&&list.includes(v.branchId)).map(v=>v.branchId)).size;
   return{total:ids.length,done:cnt(today,ids),wTotal:wk.length,wDone:cnt(week,wk),ms:today.reduce((a,v)=>a+((v.endTs||Date.now())-v.startTs),0)}}
@@ -568,7 +571,7 @@ function summaryCard(open){
     stat=(v,l)=>el('div',{},el('b',{style:'font-size:24px;display:block',text:v}),el('span',{class:'m',text:l}));
   clearInterval(SMR);if(open)SMR=setInterval(()=>{if(!hrs.isConnected){clearInterval(SMR);return}hrs.textContent=fmtH(dayStats().ms)},30000);
   const c=el('div',{class:'c'},el('div',{style:'font-size:19px;font-weight:700;margin-bottom:10px',text:greet()}),
-    el('div',{class:'r',style:'text-align:center'},stat(st.total?st.done+'/'+st.total:'—','فروع اليوم'),stat(st.wTotal?st.wDone+'/'+st.wTotal:'—','فروع الأسبوع (جدولك)'),el('div',{},hrs,el('span',{class:'m',text:'ساعات العمل اليوم'}))),
+    el('div',{class:'r',style:'text-align:center'},stat(st.total?st.done+'/'+st.total:'—','فروع اليوم'),stat(st.wTotal?st.wDone+'/'+st.wTotal:'—','فروع الأسبوع (خط السير)'),el('div',{},hrs,el('span',{class:'m',text:'ساعات العمل اليوم'}))),
     el('div',{style:'height:8px;background:var(--b);border-radius:4px;margin-top:10px'},el('div',{style:'height:8px;border-radius:4px;width:'+pct+'%;background:'+(pct>=100?'var(--ok)':'var(--p)')})));
   if(st.total&&st.done>=st.total)c.append(el('div',{class:'ok',style:'text-align:center;margin-top:6px',text:'✅ خلّصت كل فروع النهاردة'}));
   return c}
@@ -576,8 +579,12 @@ function summaryCard(open){
 const WK={uid:'',day:'السبت',q:'',days:{}};
 const wkLoad=()=>{const sc=S.schedules.find(x=>x.id===WK.uid);WK.days={};DAYS.forEach(d=>WK.days[d]=[...(((sc||{}).days||{})[d]||[])])};
 function weekCard(){
-  const sc=S.sched&&S.sched.days;if(!sc||!DAYS.some(d=>(sc[d]||[]).length))return null;const t=DAYS[(new Date().getDay()+1)%7],by=Object.fromEntries(S.branches.map(b=>[b.id,b])),c=el('div',{class:'c'},el('h2',{text:'📅 جدولي الأسبوعي'}));
-  DAYS.forEach(d=>{const ids=sc[d]||[];c.append(el('div',{class:'i',style:'align-items:flex-start;'+(d===t?'background:color-mix(in srgb,var(--sk) 12%,transparent);border-radius:10px;padding:8px':'')},el('b',{style:'width:84px;flex:0 0 84px',text:d+(d===t?' (اليوم)':'')}),el('div',{class:'n',style:'font-size:14px',text:ids.length?ids.map(id=>by[id]?bl(by[id]):'…').join(' · '):'—'})))});
+  const dm={};DAYS.forEach(d=>dm[d]=[]);
+  S.routes.filter(r=>r.active!==false&&(r.coordUids||[]).includes(S.me.id)).forEach(r=>{const ds=[...new Set((r.days||[]).map(fixDay).filter(x=>DAYS.includes(x)))];(r.branchIds||[]).forEach(id=>{const b=S.branches.find(x=>x.id===id),bd=dayOf(b);(bd?[bd]:ds).forEach(d=>{if(!dm[d])return;if(!dm[d].includes(id))dm[d].push(id)})})});
+  if(!DAYS.some(d=>dm[d].length)){const sc=S.sched&&S.sched.days;if(sc)DAYS.forEach(d=>dm[d]=[...(sc[d]||[])])}
+  if(!DAYS.some(d=>dm[d].length))return null;
+  const t=DAYS[(new Date().getDay()+1)%7],by=Object.fromEntries(S.branches.map(b=>[b.id,b])),c=el('div',{class:'c'},el('h2',{text:'📅 جدولي الأسبوعي'}));
+  DAYS.forEach(d=>{const ids=dm[d]||[];c.append(el('div',{class:'i',style:'align-items:flex-start;'+(d===t?'background:color-mix(in srgb,var(--sk) 12%,transparent);border-radius:10px;padding:8px':'')},el('b',{style:'width:84px;flex:0 0 84px',text:d+(d===t?' (اليوم)':'')}),el('div',{class:'n',style:'font-size:14px',text:ids.length?ids.map(id=>by[id]?bl(by[id]):'…').join(' · '):'—'})))});
   return c}
 function weekView(){
   const box=el('div'),c=el('div',{class:'c'});box.append(c);const us=S.users.filter(u=>u.active!==false);
@@ -607,8 +614,7 @@ function weekView(){
 const MAXH=8,FG={h:4};try{FG.h=Math.max(4,+localStorage.getItem('forgotH')||4)}catch(e){}
 const needsRv=v=>!v.reviewed&&(v.lateClose||(v.endTs&&(v.endTs-v.startTs)>MAXH*36e5));
 const tfm=t=>new Date(t).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}),toLocal=t=>new Date(t-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
-function todayIdsFor(u){const t=DAYS[(new Date().getDay()+1)%7],o=[];
-  S.routes.filter(r=>r.active!==false&&(r.coordUids||[]).includes(u.id)&&(r.days||[]).map(fixDay).includes(t)).forEach(r=>(r.branchIds||[]).forEach(id=>{if(!o.includes(id))o.push(id)}));return o}
+function todayIdsFor(u){return routeIds(u.id)}
 function adminClose(v){
   const lv=S.live.find(x=>x.id===v.coordUid),def=v.endTs||(lv&&lv.ts>v.startTs&&lv.ts<=Date.now()?lv.ts:Math.min(Date.now(),v.startTs+36e5)),en=el('input',{type:'datetime-local',value:toLocal(def)}),nt=el('input',{placeholder:'ملاحظة (اختياري)',value:v.adminNote||''});
   openDrawer('ضبط وقت خروج الزيارة',el('div',{},el('div',{class:'m',text:v.coordName+' · '+v.branchName}),el('div',{class:'m',text:'بدأت: '+fmt(v.startTs)}),el('label',{text:'وقت الخروج الفعلي'}),en,el('label',{text:'ملاحظة'}),nt,
@@ -705,19 +711,21 @@ function coordView(){
       lateCard(open),photoCard(open),rows.map(r=>r.node),el('label',{text:'ملاحظات'}),nt,btn));box.append(...tplForms(open));box.append(perfCard());
     return box;
   }
-  const td=ymd(),pl=routeIds(),doneT=id=>S.visits.some(v=>v.branchId===id&&ymd(v.startTs)===td),
+  const td=ymd(),doneT=id=>S.visits.some(v=>v.branchId===id&&ymd(v.startTs)===td),
+    mine0=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)),
+    pl=routeIds().filter(id=>mine0.some(b=>b.id===id)),
     rank=b=>{if(CO.ord){const i=CO.ord.indexOf(b.id);return i<0?1e6:i}return pl.includes(b.id)?pl.indexOf(b.id):1e6};
-  const mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)).sort((a,b)=>rank(a)-rank(b)||(b.day===today)-(a.day===today)||DAYS.indexOf(a.day)-DAYS.indexOf(b.day)||a.order-b.order);
+  const mine=mine0.sort((a,b)=>rank(a)-rank(b)||(dayOf(b)===today?1:0)-(dayOf(a)===today?1:0)||DAYS.indexOf(dayOf(a))-DAYS.indexOf(dayOf(b))||a.order-b.order);
   box.append(el('div',{class:'c'},el('div',{class:'m',text:`اليوم: ${today} · 📍 يتم تسجيل موقعك وبيانات جهازك أثناء استخدام التطبيق`}),el('div',{class:'r',style:'margin-top:8px'},el('button',{class:'s',text:'📍 رتّب الأقرب أولاً',on:{click:nearest}}),pl.length?el('span',{class:'m',text:`فروع اليوم من خط السير: ${pl.length}`}):'')));
   box.append(el('div',{class:'note',text:'ℹ️ افتح الزيارة فور دخولك الفرع (لازم تكون داخل نطاقه)، ولا تقفلها إلا بعد ما تخلّص شغلك وقبل ما تخرج. المدة بين الفتح والقفل هي وقتك الفعلي في الفرع، وعلى أساسها بتتحسب ساعات عملك.'}));
   if(!mine.length)box.append(el('div',{class:'c m',text:'لا توجد فروع مخصصة لك.'}));
-  box.append(el('div',{class:'m',style:'margin:8px 2px;font-weight:600;color:var(--t)',text:pl.length?'فروع اليوم ('+pl.length+')':'لا توجد فروع مجدولة لك اليوم'}));
-  const othersBox=el('details',{class:'c'},el('summary',{style:'cursor:pointer',text:pl.length?'فروع أخرى مسندة لك (غير مجدولة اليوم)':'كل فروعك المسندة'}));
+  box.append(el('div',{class:'m',style:'margin:8px 2px;font-weight:600;color:var(--t)',text:pl.length?'فروع يومك ('+pl.length+')':'لا توجد فروع مجدولة لك اليوم'}));
+  const othersBox=el('details',{class:'c',open:''},el('summary',{style:'cursor:pointer',text:'باقي فروع خط السير ('+(mine.length-pl.length)+')'}));
   mine.forEach(b=>{const pr=S.projects.find(p=>p.id===b.projectId)||{},bt=el('button',{class:'p s',text:b.lat==null?'📍 تثبيت موقع الفرع':'فتح زيارة'});
     bt.addEventListener('click',async()=>{if(b.lat==null){if(!await confirmBox('هل أنت داخل الفرع الآن؟ سيتم تثبيت موقعك الحالي كموقع للفرع.'))return;bt.disabled=true;try{const p=await pos();await updateDoc(D('branches',b.id),{lat:p.lat,lng:p.lng,posBy:S.me.id,posTs:Date.now(),posPending:true})}catch(e){bt.disabled=false;err(e)}return}bt.disabled=true;try{const p=await pos(),d=dist(p.lat,p.lng,b.lat,b.lng);
       if(d>b.radius){bt.disabled=false;return toast(`أنت بعيد عن الفرع بحوالي ${Math.round(d)} متر. النطاق المسموح ${b.radius} متر.`)}
       await addDoc(C('visits'),{projectId:b.projectId,branchId:b.id,branchName:bl(b),coordUid:S.me.id,coordName:S.me.name,status:'open',startTs:Date.now(),startLat:p.lat,startLng:p.lng,startDist:d})}catch(e){bt.disabled=false;err(e)}});
-    (pl.includes(b.id)?box:othersBox).append(el('div',{class:'c'},el('div',{class:'r'},el('div',{},el('b',{text:bl(b)}),el('div',{class:'m',text:`${pr.name||''} · ${b.day}${b.day===today?' (اليوم)':''}${pl.includes(b.id)?' · 📅 في الخطة':''}${doneT(b.id)?' · ✅ تمت اليوم':''}${CO.d[b.id]!=null?' · '+(CO.d[b.id]/1000).toFixed(1)+' كم':''}`}),el('a',{class:'m',href:`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`,target:'_blank',rel:'noopener',text:'🧭 اتجاهات'})),bt)))});
+    (pl.includes(b.id)?box:othersBox).append(el('div',{class:'c'},el('div',{class:'r'},el('div',{},el('b',{text:bl(b)}),el('div',{class:'m',text:`${pr.name||''} · ${dayOf(b)||b.day||''}${dayOf(b)===today?' (اليوم)':''}${pl.includes(b.id)?' · 📅 فروع اليوم':''}${doneT(b.id)?' · ✅ تمت اليوم':''}${CO.d[b.id]!=null?' · '+(CO.d[b.id]/1000).toFixed(1)+' كم':''}`}),el('a',{class:'m',href:`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`,target:'_blank',rel:'noopener',text:'🧭 اتجاهات'})),bt)))});
   if(othersBox.children.length>1)box.append(othersBox);
   const done=S.visits.filter(v=>v.status==='closed').sort((a,b)=>b.startTs-a.startTs).slice(0,5);
   {const wc=weekCard();if(wc)box.append(wc)}box.append(perfCard());
