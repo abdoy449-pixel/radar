@@ -406,26 +406,81 @@ async function readRouteSheet(file){
   put('code','Code');put('chain','Chains_Ar');put('chainEn','Chains');put('name','Branch Name');put('gov','Governorate');put('area','Area');put('day','Day of visit Ar');put('coord','Merchandiser Num');put('order','order');put('freq','Frequency');
   RI.on=true;render();
 }
+function routeSheetCheck(){
+  const m=RI.map,v=(r,k)=>m[k]==null?'':String(r[m[k]]==null?'':r[m[k]]).trim(),issues=[],seen=new Map(),coords=new Map(),vc=new Set();
+  if(m.name==null||m.coord==null)issues.push({t:'error',at:'',msg:'لازم تحدد عمود «الفرع» وعمود «كود المنسق» من القوائم فوق.'});
+  let valid=0,exist=0,skip=0,newR=0,updR=0;
+  RI.rows.forEach((r,i)=>{const at=i+2,name=v(r,'name'),code=v(r,'code'),rawDay=v(r,'day'),d=fixDay(rawDay),mc=v(r,'coord');
+    if(!name){skip++;issues.push({t:'error',at,msg:'صف بدون اسم فرع — مش هيتستورد'});return}
+    let bad=false;
+    if(!code)issues.push({t:'warn',at,msg:'بدون كود فرع: '+name+' (ممكن يتكرر لو استوردت نفس الشيت تاني)'});
+    if(!rawDay)issues.push({t:'warn',at,msg:'بدون يوم زيارة: '+name});
+    else if(!d){bad=true;issues.push({t:'error',at,msg:'يوم غير معروف «'+rawDay+'» للفرع: '+name+' — استخدم: السبت / الأحد / الاثنين / الثلاثاء / الأربعاء / الخميس / الجمعة'})}
+    if(!mc){bad=true;issues.push({t:'error',at,msg:'بدون كود منسق: '+name+' — الصف مش هيتستورد'})}
+    else if(!coords.has(mc)){const known=S.users.some(u=>String(u.code||'')===mc);coords.set(mc,known);if(!known)issues.push({t:'warn',at,msg:'كود المنسق «'+mc+'» مش موجود في المستخدمين — خط السير هيتعمل بدون ربط بمنسق'})}
+    if(code){const k=code.toLowerCase();if(seen.has(k))issues.push({t:'warn',at,msg:'كود فرع مكرر «'+code+'» (نفس كود الصف '+seen.get(k)+') — آخر صف هو اللي هيتحفظ'});else seen.set(k,at);
+      if(S.branches.some(b=>b.projectId===S.pid&&String(b.code||'')===code))exist++}
+    if(bad){skip++;return}
+    valid++;vc.add(mc);
+  });
+  vc.forEach(c=>{if(S.routes.some(x=>x.projectId===S.pid&&String(x.merchCode||'')===c))updR++;else newR++});
+  let errors=0,warns=0;issues.forEach(x=>x.t==='error'?errors++:warns++);
+  issues.sort((a,b)=>(a.t==='error'?0:1)-(b.t==='error'?0:1));
+  return {issues,valid,exist,skip,errors,warns,newR,updR};
+}
 function routeSheetCard(){
   const c=el('div',{class:'c'},el('h2',{text:'معاينة شيت خط السير'}),el('div',{class:'m',text:RI.rows.length+' صف · '+RI.cols.length+' عمود — عدّل أي خلية أو احذف أي صف قبل الحفظ'}));
-  const sel=(label,key,names)=>{const s=el('select',{},el('option',{value:'',text:'—'}),RI.cols.map((h,i)=>el('option',{value:String(i),text:h||('عمود '+(i+1))})));s.value=RI.map[key]==null?'':String(RI.map[key]);s.onchange=e=>RI.map[key]=e.target.value===''?null:+e.target.value;return el('div',{style:'display:inline-flex;gap:6px;align-items:center;margin:4px 8px 4px 0'},el('span',{class:'m',text:label+(names?' ('+names+')':'')}),s)};
+  const sel=(label,key,names)=>{const s=el('select',{},el('option',{value:'',text:'—'}),RI.cols.map((h,i)=>el('option',{value:String(i),text:h||('عمود '+(i+1))})));s.value=RI.map[key]==null?'':String(RI.map[key]);s.onchange=e=>{RI.map[key]=e.target.value===''?null:+e.target.value;render()};return el('div',{style:'display:inline-flex;gap:6px;align-items:center;margin:4px 8px 4px 0'},el('span',{class:'m',text:label+(names?' ('+names+')':'')}),s)};
   c.append(el('div',{},sel('كود الفرع','code','Code'),sel('السلسلة','chain','Chains_Ar'),sel('الفرع','name','Branch Name'),sel('المحافظة','gov','Governorate'),sel('المنطقة','area','Area'),sel('اليوم','day','Day of visit Ar'),sel('كود المنسق','coord','Merchandiser Num'),sel('الترتيب','order','order')));
+  const ck=routeSheetCheck();
+  const chk=el('div',{class:'c',style:'background:var(--bg);margin-top:8px'},el('b',{text:'🔍 مراجعة الشيت قبل الاستيراد'}),
+    el('div',{style:'margin-top:6px;font-size:13px'},el('span',{style:'color:var(--ok)',text:'✅ صفوف جاهزة: '+ck.valid}),' · ',el('span',{text:'🔄 تحديث فروع موجودة: '+ck.exist}),' · ',el('span',{text:'🆕 خطوط جديدة: '+ck.newR}),' · ',el('span',{text:'♻️ خطوط هتتحدث: '+ck.updR}),' · ',el('span',{style:ck.errors?'color:var(--d)':'color:var(--ok)',text:'❌ أخطاء: '+ck.errors}),' · ',el('span',{style:ck.warns?'color:var(--ac)':'color:var(--ok)',text:'⚠️ ملاحظات: '+ck.warns})));
+  if(ck.skip)chk.append(el('div',{class:'m',style:'margin-top:4px',text:'صفوف فيها أخطاء هتتجاهل عند الحفظ: '+ck.skip}));
+  if(ck.issues.length){
+    const list=el('div',{style:'max-height:220px;overflow:auto;margin-top:8px;font-size:13px;line-height:1.9'});
+    ck.issues.slice(0,80).forEach(x=>list.append(el('div',{style:'color:'+(x.t==='error'?'var(--d)':'var(--ac)') ,text:(x.t==='error'?'❌ ':'⚠️ ')+(x.at?'صف '+x.at+': ':'')+x.msg})));
+    if(ck.issues.length>80)list.append(el('div',{class:'m',text:'… و '+(ck.issues.length-80)+' ملاحظة أخرى'}));
+    chk.append(list);
+    const mv=el('button',{class:'d s',style:'margin-top:8px',text:'🗑 حذف كل الصفوف اللي فيها أخطاء',on:{click:()=>{
+      const v=(r,k)=>RI.map[k]==null?'':String(r[RI.map[k]]==null?'':r[RI.map[k]]).trim();
+      RI.rows=RI.rows.filter(r=>{const n=v(r,'name'),mc=v(r,'coord'),rd=v(r,'day');return n&&mc&&(rd?fixDay(rd):true)});
+      render()}}});
+    if(ck.skip)chk.append(mv);
+  }else chk.append(el('div',{style:'margin-top:6px;color:var(--ok);font-weight:600',text:'✅ الشيت سليم ومفيش ملاحظات.'}));
+  c.append(chk);
   const t=el('table'),h=el('tr');RI.cols.forEach(x=>h.append(el('th',{text:x})));h.append(el('th',{text:'حذف'}));t.append(h);
   RI.rows.forEach((r,ri)=>{const tr=el('tr');RI.cols.forEach((_,ci)=>{const td=el('td');const inp=el('input',{value:String(r[ci]==null?'':r[ci]),on:{input:e=>r[ci]=e.target.value}});inp.style.minWidth='90px';td.append(inp);tr.append(td)});tr.append(el('td',{},el('button',{class:'d s',text:'🗑',on:{click:()=>{RI.rows.splice(ri,1);render()}}})));t.append(tr)});
-  c.append(el('div',{class:'w'},t),el('div',{class:'r',style:'margin-top:10px'},el('button',{class:'p',text:'حفظ الاستيراد',on:{click:commitRouteSheet}}),el('button',{text:'إلغاء',on:{click:()=>{RI.on=false;render()}}})));return c;
+  c.append(el('div',{class:'w'},t),el('div',{class:'r',style:'margin-top:10px'},el('button',{class:'p',text:'حفظ الاستيراد',on:{click:commitRouteSheet}}),el('button',{text:'🔄 تحديث المراجعة',on:{click:()=>render()}}),el('button',{text:'إلغاء',on:{click:()=>{RI.on=false;render()}}})));return c;
 }
 async function commitRouteSheet(){
   const m=RI.map,v=(r,k)=>m[k]==null?'':String(r[m[k]]==null?'':r[m[k]]).trim();
   if(m.name==null||m.coord==null)return toast('لازم تحدد عمود «الفرع» وعمود «كود المنسق»');
-  try{const b=writeBatch(db),routes={},now=S.pid;let n=0;
-    RI.rows.forEach(r=>{const code=v(r,'code'),chain=v(r,'chain')||v(r,'chainEn'),name=v(r,'name');if(!name)return;const id=code?'c:'+code.toLowerCase():doc(C('branches')).id,ex=S.branches.find(b=>code&&String(b.code||'')===code&&b.projectId===S.pid);
-      b.set(D('branches',ex?ex.id:id),{projectId:now,code,chain,gov:v(r,'gov'),area:v(r,'area'),name,lat:ex&&ex.lat!=null?ex.lat:null,lng:ex&&ex.lng!=null?ex.lng:null,radius:ex&&ex.radius||100,day:fixDay(v(r,'day')),order:+v(r,'order')||0});
-      const mc=v(r,'coord');(routes[mc]=routes[mc]||{ids:[],days:[]}).ids.push(ex?ex.id:id);const d=fixDay(v(r,'day'));if(d&&!routes[mc].days.includes(d))routes[mc].days.push(d);n++});
+  const ck=routeSheetCheck();
+  if((ck.errors||ck.warns)&&!await confirmBox(`فيه ${ck.errors} خطأ و ${ck.warns} ملاحظة. هيتستورد ${ck.valid} صف صحيح وهيتجاهل ${ck.skip} صف فيه أخطاء. تحب تكمل؟`))return;
+  try{const b=writeBatch(db),routes={},now=S.pid;let n=0,skipped=0;
+    RI.rows.forEach(r=>{const code=v(r,'code'),chain=v(r,'chain')||v(r,'chainEn'),name=v(r,'name'),mc=v(r,'coord'),rawDay=v(r,'day'),d=fixDay(rawDay);
+      if(!name||!mc||(rawDay&&!d)){skipped++;return}
+      const id=code?'c:'+code.toLowerCase():doc(C('branches')).id,ex=S.branches.find(b=>code&&String(b.code||'')===code&&b.projectId===S.pid),rid=ex?ex.id:id;
+      b.set(D('branches',rid),{projectId:now,code,chain,gov:v(r,'gov'),area:v(r,'area'),name,lat:ex&&ex.lat!=null?ex.lat:null,lng:ex&&ex.lng!=null?ex.lng:null,radius:ex&&ex.radius||100,day:d,order:+v(r,'order')||0});
+      (routes[mc]=routes[mc]||{ids:[],days:[]});if(!routes[mc].ids.includes(rid))routes[mc].ids.push(rid);if(d&&!routes[mc].days.includes(d))routes[mc].days.push(d);n++});
+    if(!n)return toast('لا توجد صفوف صالحة للاستيراد');
     await b.commit();
     for(const[mc,r]of Object.entries(routes)){if(!mc)continue;const ex=S.routes.find(x=>x.projectId===S.pid&&String(x.merchCode||'')===mc),uids=S.users.filter(u=>String(u.code||'')===mc).map(u=>u.id);
       if(ex)await updateDoc(D('routes',ex.id),{branchIds:r.ids,days:r.days,coordUids:uids});else await addDoc(C('routes'),{projectId:S.pid,name:'منسق '+mc,merchCode:mc,branchIds:r.ids,days:r.days,coordUids:uids,active:true});
       if(uids.length)await syncAccess(r.ids,uids)}
-    toast('تم استيراد '+n+' فرع وتقسيمهم على '+Object.keys(routes).filter(Boolean).length+' منسق');RI.on=false;render()}catch(e){err(e)}
+    toast('تم استيراد '+n+' فرع وتقسيمهم على '+Object.keys(routes).filter(Boolean).length+' منسق'+(skipped?' (تم تجاهل '+skipped+' صف فيه أخطاء)':''));RI.on=false;render()}catch(e){err(e)}
+}
+async function expRoutes(){
+  const rs=S.routes.filter(r=>r.projectId===S.pid);if(!rs.length)return toast('لا توجد خطوط سير للتصدير');
+  const bs=Object.fromEntries(S.branches.map(b=>[b.id,b])),us=Object.fromEntries(S.users.map(u=>[u.id,u]));
+  const head=['Code','Chains_Ar','Branch Name','Governorate','Area','Day of visit Ar','Merchandiser Num','order','Route Name','Coordinators','Status','Route Days','Lat','Lng'];
+  const rows=[];
+  rs.forEach(r=>{const cu=(r.coordUids||[]).map(id=>(us[id]||{}).name).filter(Boolean).join('، '),mc=String(r.merchCode||'').trim()||((r.coordUids||[]).map(id=>String((us[id]||{}).code||'')).find(Boolean)||''),rd=(r.days||[]).join('، ');
+    (r.branchIds||[]).forEach((id,i)=>{const b=bs[id]||{};rows.push([b.code||'',b.chain||'',b.name||'(فرع محذوف)',b.gov||'',b.area||'',b.day||'',mc,b.order==null?i+1:b.order,r.name||'',cu,r.active===false?'موقوف':'نشط',rd,b.lat==null?'':b.lat,b.lng==null?'':b.lng])})});
+  if(!rows.length)return toast('خطوط السير فاضية');
+  const pj=(S.projects.find(p=>p.id===S.pid)||{}).name||'project',name='خطوط_السير_'+pj.replace(/[\\/:*?"<>|]/g,'_')+'_'+ymd()+'.xlsx';
+  try{await loadX();const ws=XLSX.utils.aoa_to_sheet([head,...rows]);ws['!cols']=[12,16,28,14,14,16,14,8,22,24,8,16,10,10].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'خطوط السير');XLSX.writeFile(wb,name);toast('تم تصدير '+rows.length+' فرع في '+rs.length+' خط سير')}
+  catch(e){toast('تعذّر تحميل مكتبة Excel: '+(e.message||e))}
 }
 const dayOf=b=>fixDay((b&&b.day)||'');
 const routeIds=(uid)=>{const d=DAYS[(new Date().getDay()+1)%7],o=[];
@@ -438,7 +493,7 @@ function routeView(){
   const box=el('div');if(!S.projects.length){box.append(el('div',{class:'c m',text:'أضف مشروعاً أولاً.'}));return box}
   
   const ri=el('input',{type:'file',accept:'.xlsx,.xls,.csv',style:'display:none',on:{change:async e=>{const f=e.target.files[0];e.target.value='';if(f){try{await readRouteSheet(f)}catch(x){toast(x.message||x)}}}}});
-  const list=el('div',{class:'c'},el('div',{class:'r'},el('h2',{text:'خطوط السير'}),el('button',{class:'s',title:'استيراد شيت خطة',on:{click:()=>ri.click()}},ico('download',16),'📥 استيراد شيت'),el('button',{class:'d s',title:'مسح كل خطوط السير',on:{click:async()=>{const rs=S.routes.filter(r=>r.projectId===S.pid);if(!rs.length)return toast('لا توجد خطوط سير للمشروع المختار');if(!await confirmBox('مسح كل خطوط السير للمشروع المختار؟ ('+rs.length+' خط)'))return;try{const b=writeBatch(db);rs.forEach(r=>b.delete(D('routes',r.id)));await b.commit();toast('تم مسح '+rs.length+' خط سير')}catch(e){err(e)}}}},'🗑 مسح كل الخطوط'),ri,el('button',{class:'p s',text:'+ خط سير جديد',on:{click:()=>{Object.assign(RT,{open:true,id:null,name:'',branchIds:[],days:[],coords:[],q:''});render()}}})));
+  const list=el('div',{class:'c'},el('div',{class:'r'},el('h2',{text:'خطوط السير'}),el('button',{class:'s',title:'استيراد شيت خطة',on:{click:()=>ri.click()}},ico('download',16),'📥 استيراد شيت'),el('button',{class:'s',title:'تصدير خطوط السير Excel',on:{click:()=>expRoutes()}},'⬆ تصدير Excel'),el('button',{class:'d s',title:'مسح كل خطوط السير',on:{click:async()=>{const rs=S.routes.filter(r=>r.projectId===S.pid);if(!rs.length)return toast('لا توجد خطوط سير للمشروع المختار');if(!await confirmBox('مسح كل خطوط السير للمشروع المختار؟ ('+rs.length+' خط)'))return;try{const b=writeBatch(db);rs.forEach(r=>b.delete(D('routes',r.id)));await b.commit();toast('تم مسح '+rs.length+' خط سير')}catch(e){err(e)}}}},'🗑 مسح كل الخطوط'),ri,el('button',{class:'p s',text:'+ خط سير جديد',on:{click:()=>{Object.assign(RT,{open:true,id:null,name:'',branchIds:[],days:[],coords:[],q:''});render()}}})));
   S.routes.filter(r=>r.projectId===S.pid).forEach(r=>list.append(el('div',{class:'i'},el('div',{class:'n'},el('div',{text:r.name}),
     el('div',{class:'m',text:((r.days||[]).join('، ')||'بدون أيام')+' · '+(r.branchIds||[]).length+' فرع · '+((r.coordUids||[]).map(id=>(S.users.find(u=>u.id===id)||{}).name).filter(Boolean).join('، ')||'بدون منسق')+(r.active===false?' · موقوف':'')})),
     el('button',{class:'s',text:'✏️',on:{click:()=>{Object.assign(RT,{open:true,id:r.id,name:r.name,branchIds:[...(r.branchIds||[])],days:[...(r.days||[])],coords:[...(r.coordUids||[])],q:''});render()}}}),
