@@ -473,7 +473,7 @@ async function dlTemplate(kind){await loadX();const rows=kind==='branches'?[['ا
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Sheet1');XLSX.writeFile(wb,kind+'_template.xlsx')}
 async function readFile(file,kind){
   await loadX();const wb=XLSX.read(await file.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}),out=[],bad=[],groups={};let dup=0,nopos=0,upd=0;
-  const cur=(kind==='branches'?S.branches:S.products).filter(x=>x.projectId===S.pid),keyOf=x=>String(kind==='branches'?(x.code?'c:'+x.code:bk(x)):(x.code||x.name)).toLowerCase(),seen=new Map(cur.map(x=>[keyOf(x),x.id]));
+  const cur=(kind==='branches'?S.branches:S.products).filter(x=>x.projectId===S.pid),keyOf=x=>String(kind==='branches'?(x.code||'').trim().toLowerCase():('n_'+(x.name||'').trim().toLowerCase().replace(/\s+/g,''))),seen=new Map(cur.map(x=>[keyOf(x),x.id]));
   const curP=S.products.filter(x=>x.projectId===S.pid),byCode=new Map(curP.filter(x=>x.code).map(x=>[String(x.code).trim().toLowerCase(),x])),seenSheet=new Set();
   rows.forEach((r,i)=>{const at=i+2;
     if(kind==='branches'){const g=k=>String(pickv(r,BN[k])).trim(),name=g('name');if(!name){bad.push(at+': اسم الفرع ناقص');return}
