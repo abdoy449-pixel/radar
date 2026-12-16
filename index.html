@@ -45,7 +45,7 @@ th{position:sticky;top:0;z-index:1}table tr:nth-child(even) td{background:color-
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import{getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged,createUserWithEmailAndPassword,deleteUser,updatePassword}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import{getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,getDoc,getDocs,onSnapshot,query,where,documentId,writeBatch,arrayUnion}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,getDoc,getDocs,onSnapshot,query,where,documentId,writeBatch,arrayUnion,arrayRemove}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const CFG={apiKey:"AIzaSyCsCKBL2EKuErRUwaSaZtBhzxd3_MvjC1k",authDomain:"radar-8976b.firebaseapp.com",projectId:"radar-8976b",storageBucket:"radar-8976b.firebasestorage.app",messagingSenderId:"978881226924",appId:"1:978881226924:web:c2452c389b67ff71e9d709"};
 const ADMIN="abdoy449@gmail.com";
 const app=initializeApp(CFG),auth=getAuth(app),db=getFirestore(app);
@@ -120,28 +120,155 @@ function render(){
 const picker=()=>[];
 
 /* ---------- Admin: projects ---------- */
+const PP={tab:'overview',projq:'',pq:'',pcat:'',pact:'',bq:'',bday:'',bgov:'',bchain:'',selP:new Set(),selB:new Set()};
+const curProj=()=>S.projects.find(p=>p.id===S.pid)||{};
+const safeName=s=>String(s||'project').replace(/[\\/:*?"<>|]/g,'_');
+const dlText=(name,text,type)=>{const b=new Blob([text],{type:type||'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
+async function saveXlsx(head,rows,base){try{await loadX();const ws=XLSX.utils.aoa_to_sheet([head,...rows]);ws['!cols']=head.map((h,i)=>({wch:Math.min(34,Math.max(12,...rows.slice(0,60).map(r=>String(r[i]==null?'':r[i]).length+2)))}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');XLSX.writeFile(wb,base+'.xlsx');toast('تم التصدير: '+rows.length+' صف')}catch(e){toast('تعذّر تحميل مكتبة Excel: '+(e.message||e))}}
+async function delDocs(col,ids){for(let i=0;i<ids.length;i+=400){const b=writeBatch(db);ids.slice(i,i+400).forEach(id=>b.delete(D(col,id)));await b.commit()}}
+function typeConfirm(msg,word,okText){return new Promise(res=>{const ov=document.createElement('div');ov.className='ov',md=el('div',{class:'md'}),mt=el('div',{class:'mt',text:msg}),inp=el('input',{placeholder:'اكتب: '+word,style:'margin-top:10px'}),row=el('div',{class:'r',style:'margin-top:12px;justify-content:flex-end'}),x=el('button',{text:'إلغاء'}),y=el('button',{class:'d p',text:okText||'تأكيد'});y.disabled=true;
+  const done=v=>{ov.remove();res(v)};inp.addEventListener('input',()=>{y.disabled=inp.value.trim()!==word});x.onclick=()=>done(false);y.onclick=()=>done(true);ov.onclick=e=>{if(e.target===ov)done(false)};row.append(x,y);md.append(mt,inp,row);ov.append(md);document.body.append(ov);inp.focus()})}
 function projView(){
-  const box=el('div'),np=el('input',{placeholder:'اسم المشروع'});
-  box.append(el('div',{class:'c'},el('h2',{text:'مشروع جديد'}),el('div',{class:'r'},np,el('button',{class:'p',text:'إضافة',on:{click:async()=>{if(np.value.trim()){const r=await addDoc(C('projects'),{name:np.value.trim()});S.pid=r.id;np.value=''}}}}))));
+  const box=el('div');
+  const list=el('div',{class:'c'},el('div',{class:'r'},el('h2',{text:'المشاريع ('+S.projects.length+')'}),S.projects.length>3?el('input',{placeholder:'🔍 بحث في المشاريع',value:PP.projq,style:'width:auto;flex:1;min-width:140px',on:{change:e=>{PP.projq=e.target.value;render()}}}):''));
+  const grid=el('div',{class:'r',style:'margin-top:8px;align-items:stretch'});
+  S.projects.filter(pr=>!PP.projq||String(pr.name||'').toLowerCase().includes(PP.projq.toLowerCase())).forEach(pr=>{
+    const bb=new Set(S.branches.filter(b=>b.projectId===pr.id).map(b=>b.id)),nb=bb.size,npr=S.products.filter(x=>x.projectId===pr.id).length,nrt=S.routes.filter(r=>r.projectId===pr.id).length,ntp=S.templates.filter(t=>t.projectId===pr.id).length,nco=S.users.filter(u=>(u.branchIds||[]).some(id=>bb.has(id))).length;
+    const miss=[nb?'':'فروع',npr?'':'منتجات'].filter(Boolean);
+    grid.append(el('button',{class:(pr.id===S.pid?'p ':'')+'s',style:'flex:1;min-width:190px;text-align:right;padding:10px 12px',title:'اختيار المشروع',on:{click:()=>{S.pid=pr.id;PP.tab='overview';PP.pq=PP.pcat=PP.pact=PP.bq=PP.bday=PP.bgov=PP.bchain='';PP.selP.clear();PP.selB.clear();render()}}},
+      el('span',{style:'display:block;font-weight:700',text:(pr.id===S.pid?'● ':'')+pr.name+(pr.active===false?' (مؤرشف)':'')}),
+      el('span',{class:'m',style:'display:block;font-weight:400;margin-top:4px',text:`فروع ${nb} · منتجات ${npr} · خطوط ${nrt} · قوالب ${ntp} · منسقين ${nco}`}),
+      el('span',{style:'display:block;font-weight:400;margin-top:2px;color:'+(miss.length?'var(--ac)':'var(--ok)'),text:miss.length?('⚠️ ناقص: '+miss.join(' و ')):'✅ جاهز للعمل'})));
+  });
+  list.append(grid);
+  if(!S.projects.length)list.append(empty('لا توجد مشاريع بعد. أضف أول مشروع من تحت.'));
+  const np=el('input',{placeholder:'اسم مشروع جديد'});
+  list.append(el('div',{class:'r',style:'margin-top:10px'},np,el('button',{class:'p',text:'+ إضافة مشروع',on:{click:async()=>{if(!np.value.trim())return toast('اكتب اسم المشروع');try{const r=await addDoc(C('projects'),{name:np.value.trim(),active:true});S.pid=r.id;PP.tab='overview';np.value='';toast('تم إنشاء المشروع')}catch(e){err(e)}}}})));
+  box.append(list);
   if(!S.projects.length)return box;
-  const co=el('input',{placeholder:'اسم الشركة (Company) في تقرير Out of Stock',value:(S.projects.find(p=>p.id===S.pid)||{}).company||''});
-  const pc=el('div',{class:'c'},el('div',{class:'m',text:'المشروع الحالي: '+((S.projects.find(p=>p.id===S.pid)||{}).name||'—')}),el('div',{class:'r',style:'margin-top:8px'},co,el('button',{class:'s',text:'حفظ الشركة',on:{click:()=>updateDoc(D('projects',S.pid),{company:co.value.trim()}).then(()=>toast('تم الحفظ')).catch(err)}})));
-  pc.append(el('button',{class:'d s',style:'margin-top:8px',text:'حذف المشروع وفروعه ومنتجاته',on:{click:async()=>{if(!await confirmBox('تأكيد الحذف؟'))return;for(const n of['products','branches'])for(const x of byP(S[n]))await deleteDoc(D(n,x.id));await deleteDoc(D('projects',S.pid))}}}));box.append(pc);box.append(importCard());
-  const pn=el('input',{placeholder:'اسم المنتج'}),pfm=el('input',{placeholder:'عائلة المنتج',list:'fams'}),pcd=el('input',{placeholder:'كود المنتج',dir:'ltr'}),pct=el('input',{placeholder:'التصنيف (Category)'}),pbr=el('input',{placeholder:'البراند (Brand)'}),pbc=el('input',{placeholder:'الباركود',dir:'ltr'}),pim=el('input',{type:'file',accept:'image/*'}),
-    fl=el('datalist',{id:'fams'},[...new Set(S.products.map(x=>x.family).filter(Boolean))].map(x=>el('option',{value:x}))),pb=el('button',{class:'p',style:'margin-top:8px',text:'إضافة المنتج'});
-  pb.addEventListener('click',async()=>{if(!pn.value.trim()||!pcd.value.trim())return toast('اسم المنتج وكوده مطلوبين');pb.disabled=true;
-    try{const im=pim.files[0]?await shrink(pim.files[0]):'';await addDoc(C('products'),{projectId:S.pid,name:pn.value.trim(),family:pfm.value.trim(),code:pcd.value.trim(),category:pct.value.trim(),brand:pbr.value.trim(),barcode:pbc.value.trim(),image:im});pn.value=pcd.value=pct.value=pbr.value=pbc.value=pim.value=''}catch(e){toast('تعذّر الحفظ: '+(e.message||e))}pb.disabled=false});
-  const pcard=el('div',{class:'c'},el('h2',{text:'المنتجات'}),pn,el('div',{class:'r',style:'margin-top:8px'},pfm,pcd),el('div',{class:'r',style:'margin-top:8px'},pct,pbr,pbc),fl,el('label',{text:'صورة تعريفية للمنتج'}),pim,pb);
-  byP(S.products).forEach(p=>{pcard.append(el('div',{class:'i'},p.image?el('img',{src:p.image,style:'width:48px;height:48px;object-fit:cover;border-radius:8px'}):'',el('div',{class:'n'},el('div',{text:p.name}),el('div',{class:'m',text:`${p.family||''} · ${p.code||''}`})),
-    el('button',{class:'s',text:'✏️',on:{click:()=>openDrawer('تعديل منتج',editProd(p))}}),el('button',{class:'d s',text:'حذف',on:{click:()=>deleteDoc(D('products',p.id))}})));});
-  if(!byP(S.products).length)pcard.append(empty('لا توجد منتجات بعد. أضف منتجاً أو استورد من Excel.'));box.append(pcard);
-  const ch=el('input',{placeholder:'السلسلة (مثلاً كارفور)',list:'chains'}),dl=el('datalist',{id:'chains'},[...new Set(S.branches.map(x=>x.chain).filter(Boolean))].map(x=>el('option',{value:x}))),gv=el('select',{},el('option',{value:'',text:'— المحافظة —'}),GOV.map(g=>el('option',{text:g}))),bn=el('input',{placeholder:'اسم الفرع (مثلاً المعادي)'}),la=el('input',{placeholder:'خط العرض',inputmode:'decimal'}),lo=el('input',{placeholder:'خط الطول',inputmode:'decimal'}),ra=el('input',{placeholder:'النطاق بالمتر',inputmode:'numeric',value:'100'}),dy=el('select',{},DAYS.map(d=>el('option',{text:d}))),od=el('input',{placeholder:'الترتيب',inputmode:'numeric'});
-  const bc=el('div',{class:'c'},el('h2',{text:'خط السير: الفروع'}),ch,dl,el('div',{style:'height:8px'}),bn,el('div',{style:'height:8px'}),gv,el('div',{class:'r',style:'margin-top:8px'},la,lo,el('button',{text:'📍 موقعي',on:{click:()=>pos().then(p=>{la.value=p.lat.toFixed(6);lo.value=p.lng.toFixed(6)}).catch(err)}})),el('div',{class:'r',style:'margin-top:8px'},ra,dy,od),
-    el('button',{class:'p',style:'margin-top:8px',text:'إضافة فرع',on:{click:async()=>{if(!ch.value.trim()||!bn.value.trim()||!gv.value||!la.value||!lo.value)return toast('السلسلة والفرع والمحافظة والموقع مطلوبين');await addDoc(C('branches'),{projectId:S.pid,chain:ch.value.trim(),gov:gv.value,name:bn.value.trim(),lat:+la.value,lng:+lo.value,radius:+ra.value||100,day:dy.value,order:+od.value||0});bn.value=la.value=lo.value=od.value=''}}}));
-  byP(S.branches).sort((a,b)=>DAYS.indexOf(a.day)-DAYS.indexOf(b.day)||a.order-b.order).forEach(b=>{
-    bc.append(el('div',{class:'i'},el('div',{class:'n'},el('div',{text:`${b.code?b.code+' · ':''}${bl(b)}${b.area?' · '+b.area:''} · ${b.day||'—'}`}),b.lat!=null?el('a',{class:'m',href:`https://www.google.com/maps?q=${b.lat},${b.lng}`,target:'_blank',rel:'noopener',text:`${b.lat}, ${b.lng} · نطاق ${b.radius}م`}):el('div',{class:'m',style:'color:var(--d)',text:'⚠ بدون موقع'}),b.posPending?el('div',{class:'m',text:'🟡 موقع مثبّت من المنسق — راجعه ثم اعتمده'}):''),
-      b.posPending?el('button',{class:'s',text:'✔ اعتماد',on:{click:()=>updateDoc(D('branches',b.id),{posPending:false})}}):'',el('button',{class:'s',text:'✏️',on:{click:()=>openDrawer('تعديل فرع',editBranch(b))}}),el('button',{class:'d s',text:'حذف',on:{click:()=>deleteDoc(D('branches',b.id))}})));});
-  if(!byP(S.branches).length)bc.append(empty('لا توجد فروع بعد. أضف فرعاً أو استورد من Excel.'));box.append(bc);return box;
+  const p=curProj(),npd=S.products.filter(x=>x.projectId===p.id).length,nbd=S.branches.filter(x=>x.projectId===p.id).length;
+  const tabs=[['overview','نظرة عامة'],['products','المنتجات ('+npd+')'],['branches','الفروع ('+nbd+')'],['import','استيراد وتصدير']];
+  box.append(el('div',{class:'c'},el('div',{class:'m',text:'المشروع الحالي: '+p.name+(p.active===false?' (مؤرشف)':'')}),el('div',{class:'r',style:'margin-top:8px'},tabs.map(([k,t])=>el('button',{class:'s'+(PP.tab===k?' on':''),text:t,on:{click:()=>{PP.tab=k;render()}}})))));
+  if(PP.tab==='products')projProducts(box,p);
+  else if(PP.tab==='branches')projBranches(box,p);
+  else if(PP.tab==='import')projIO(box,p);
+  else projOverview(box,p);
+  return box;
+}
+function projOverview(box,p){
+  const bs=S.branches.filter(b=>b.projectId===p.id),prs=S.products.filter(x=>x.projectId===p.id),rts=S.routes.filter(r=>r.projectId===p.id),tps=S.templates.filter(t=>t.projectId===p.id);
+  const noLoc=bs.filter(b=>b.lat==null||b.lng==null).length,bb=new Set(bs.map(b=>b.id)),co=S.users.filter(u=>(u.branchIds||[]).some(id=>bb.has(id))).length,noCode=prs.filter(x=>!x.code).length;
+  const row=(ok,t,v)=>el('div',{class:'i'},el('span',{text:ok?'✅':'⚠️'}),el('div',{class:'n',text:t}),el('b',{text:v}));
+  box.append(el('div',{class:'c'},el('h2',{text:'جاهزية المشروع'}),
+    row(bs.length>0,'الفروع',String(bs.length)+(noLoc?' — منها '+noLoc+' بدون موقع':'')),
+    row(noLoc===0,'مواقع الفروع',noLoc?noLoc+' فرع محتاج موقع':'كل الفروع لها موقع'),
+    row(prs.length>0,'المنتجات',String(prs.length)+(noCode?' — منها '+noCode+' بدون كود':'')),
+    row(rts.length>0,'خطوط السير',String(rts.length)),
+    row(tps.length>0,'القوالب',String(tps.length)),
+    row(co>0,'منسقين مرتبطين بفروع المشروع',String(co))));
+  const nm=el('input',{value:p.name||'',placeholder:'اسم المشروع'}),coi=el('input',{value:p.company||'',placeholder:'اسم الشركة (Company) في تقرير Out of Stock'}),sup=el('input',{value:p.supervisor||'',placeholder:'المشرف المسؤول'}),sd=el('input',{type:'date',value:p.startDate||''}),ed=el('input',{type:'date',value:p.endDate||''});
+  box.append(el('div',{class:'c'},el('h2',{text:'بيانات المشروع'}),el('label',{text:'اسم المشروع'}),nm,el('div',{style:'height:6px'}),coi,el('div',{style:'height:6px'}),sup,el('label',{text:'تاريخ البداية والنهاية (اختياري)'}),el('div',{class:'r'},sd,ed),
+    el('div',{class:'r',style:'margin-top:10px'},el('button',{class:'p',text:'حفظ البيانات',on:{click:async()=>{const n=nm.value.trim();if(!n)return toast('اسم المشروع مطلوب');if(sd.value&&ed.value&&sd.value>ed.value)return toast('تاريخ البداية لازم يكون قبل النهاية');try{await updateDoc(D('projects',p.id),{name:n,company:coi.value.trim(),supervisor:sup.value.trim(),startDate:sd.value,endDate:ed.value});toast('تم حفظ بيانات المشروع')}catch(e){err(e)}}}}),
+      el('button',{class:'s',text:p.active===false?'▶ تفعيل المشروع':'⏸ أرشفة المشروع',on:{click:async()=>{try{await updateDoc(D('projects',p.id),{active:p.active!==false?false:true});toast(p.active===false?'تم تفعيل المشروع':'تم أرشفة المشروع')}catch(e){err(e)}}}}))));
+  box.append(el('div',{class:'c',style:'border-color:var(--d)'},el('h2',{text:'⚠️ منطقة الخطر',style:'color:var(--d)'}),
+    el('div',{class:'m',text:'حذف المشروع نهائياً هيمسح كل بياناته: الفروع، المنتجات، خطوط السير، القوالب، الزيارات، التقارير، وهيشيل فروعه من خطط اليوم والجداول وصلاحيات المنسقين.'}),
+    el('button',{class:'d',style:'margin-top:8px',text:'🗑 حذف المشروع وكل بياناته نهائياً',on:{click:()=>delProject(p)}})));
+}
+function projProducts(box,p){
+  const all=S.products.filter(x=>x.projectId===p.id),fams=[...new Set(all.map(x=>x.family).filter(Boolean))].sort();
+  const pn=el('input',{placeholder:'اسم المنتج'}),pfm=el('input',{placeholder:'عائلة المنتج',list:'fams'}),pcd=el('input',{placeholder:'كود المنتج *',dir:'ltr'}),pct=el('input',{placeholder:'التصنيف (Category)'}),pbr=el('input',{placeholder:'البراند (Brand)'}),pbc=el('input',{placeholder:'الباركود',dir:'ltr'}),ppr=el('input',{placeholder:'السعر',inputmode:'decimal',dir:'ltr'}),pun=el('input',{placeholder:'وحدة القياس (قطعة/كرتونة…)'}),pim=el('input',{type:'file',accept:'image/*'}),fl=el('datalist',{id:'fams'},fams.map(x=>el('option',{value:x})));
+  const dupP=(exclude,code,barcode)=>{code=String(code||'').trim().toLowerCase();barcode=String(barcode||'').trim();return all.find(x=>x.id!==exclude&&((code&&String(x.code||'').trim().toLowerCase()===code)||(barcode&&String(x.barcode||'').trim()===barcode)))};
+  const pb=el('button',{class:'p',style:'margin-top:8px',text:'+ إضافة المنتج'});
+  pb.addEventListener('click',async()=>{if(!pn.value.trim()||!pcd.value.trim())return toast('اسم المنتج وكوده مطلوبين');const d=dupP(null,pcd.value,pbc.value);if(d)return toast('المنتج موجود بالفعل: '+d.name+' (كود أو باركود مكرر)');const pr=ppr.value.trim()===''?null:+ppr.value;if(pr!=null&&(isNaN(pr)||pr<0))return toast('السعر غير صالح');pb.disabled=true;
+    try{const im=pim.files[0]?await shrink(pim.files[0]):'';await addDoc(C('products'),{projectId:S.pid,name:pn.value.trim(),family:pfm.value.trim(),code:pcd.value.trim(),category:pct.value.trim(),brand:pbr.value.trim(),barcode:pbc.value.trim(),price:pr,unit:pun.value.trim(),msl:'',image:im,active:true});pn.value=pcd.value=pct.value=pbr.value=pbc.value=ppr.value=pun.value=pim.value='';toast('تمت إضافة المنتج')}catch(e){toast('تعذّر الحفظ: '+(e.message||e))}pb.disabled=false});
+  box.append(el('div',{class:'c'},el('h2',{text:'إضافة منتج'}),pn,el('div',{class:'r',style:'margin-top:8px'},pfm,pcd),el('div',{class:'r',style:'margin-top:8px'},pct,pbr,pbc),el('div',{class:'r',style:'margin-top:8px'},ppr,pun),fl,el('label',{text:'صورة تعريفية للمنتج'}),pim,pb));
+  const q=el('input',{placeholder:'🔍 بحث بالاسم أو الكود أو الباركود (Enter)',value:PP.pq,on:{change:e=>{PP.pq=e.target.value;render()}}});
+  const sf=el('select',{on:{change:e=>{PP.pcat=e.target.value;render()}}},el('option',{value:'',text:'كل العائلات'}),fams.map(f=>{const o=el('option',{value:f,text:f});if(f===PP.pcat)o.selected=true;return o}));
+  const st=el('select',{on:{change:e=>{PP.pact=e.target.value;render()}}},[['','كل الحالات'],['on','نشط'],['off','موقوف']].map(([v,t])=>{const o=el('option',{value:v,text:t});if(v===PP.pact)o.selected=true;return o}));
+  let list=all.filter(x=>{if(PP.pcat&&(x.family||'')!==PP.pcat)return false;if(PP.pact==='on'&&x.active===false)return false;if(PP.pact==='off'&&x.active!==false)return false;const s=PP.pq.toLowerCase();if(s&&![x.name,x.code,x.family,x.brand,x.category,x.barcode].some(v=>String(v||'').toLowerCase().includes(s)))return false;return true}).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'ar'));
+  const sel=[...PP.selP].filter(id=>all.some(x=>x.id===id)),noCode=all.filter(x=>!x.code).length,noPrice=all.filter(x=>x.price==null).length;
+  const allOff=sel.length&&sel.every(id=>(all.find(x=>x.id===id)||{}).active===false);
+  const card=el('div',{class:'c'},el('h2',{text:'قائمة المنتجات'}),el('div',{class:'r'},q,sf,st),
+    el('div',{class:'m',style:'margin-top:6px',text:`عرض ${list.length} من ${all.length} · بدون كود: ${noCode} · بدون سعر: ${noPrice}`}),
+    el('div',{class:'r',style:'margin-top:8px'},el('button',{class:'s',text:'☑ تحديد المعروض ('+list.length+')',on:{click:()=>{list.forEach(x=>PP.selP.add(x.id));render()}}}),el('button',{class:'s',text:'إلغاء التحديد',on:{click:()=>{PP.selP.clear();render()}}}),
+      sel.length?el('button',{class:'s',text:(allOff?'▶ تفعيل':'⏸ إيقاف')+' المحدد ('+sel.length+')',on:{click:async()=>{try{for(const id of sel)await updateDoc(D('products',id),{active:allOff});toast(allOff?'تم تفعيل المنتجات المحددة':'تم إيقاف المنتجات المحددة')}catch(e){err(e)}}}}):'',
+      sel.length?el('button',{class:'d s',text:'🗑 حذف المحدد ('+sel.length+')',on:{click:async()=>{if(!await confirmBox('حذف '+sel.length+' منتج نهائياً؟'))return;try{await delDocs('products',sel);PP.selP.clear();toast('تم حذف '+sel.length+' منتج')}catch(e){err(e)}}}}):''));
+  if(!list.length)card.append(empty(all.length?'لا توجد نتائج مطابقة للبحث.':'لا توجد منتجات بعد. أضف منتجاً أو استورد من Excel.'));
+  list.forEach(x=>{const chk=el('input',{type:'checkbox',...(PP.selP.has(x.id)?{checked:''}:{}),on:{change:e=>{e.target.checked?PP.selP.add(x.id):PP.selP.delete(x.id);render()}}});
+    card.append(el('div',{class:'i'},chk,x.image?el('img',{src:x.image,style:'width:44px;height:44px;object-fit:cover;border-radius:8px'}):'',el('div',{class:'n'},el('div',{text:x.name+(x.active===false?' (موقوف)':'')}),el('div',{class:'m',text:[x.family,x.code,x.brand,x.barcode,(x.price!=null?'السعر: '+x.price+(x.unit?' '+x.unit:''):(x.unit||''))].filter(Boolean).join(' · ')}),x.active===false?el('div',{class:'m',style:'color:var(--ac)',text:'⏸ موقوف — مش هيظهر في التقارير'}):''),
+      el('button',{class:'s',text:'✏️',on:{click:()=>openDrawer('تعديل منتج',editProd(x,p.id))}}),el('button',{class:'s',text:x.active===false?'▶':'⏸',on:{click:async()=>{try{await updateDoc(D('products',x.id),{active:x.active===false});toast(x.active===false?'تم التفعيل':'تم الإيقاف')}catch(e){err(e)}}}}),el('button',{class:'d s',text:'🗑',on:{click:async()=>{if(await confirmBox('حذف المنتج «'+x.name+'»؟'))try{await deleteDoc(D('products',x.id));PP.selP.delete(x.id);toast('تم الحذف')}catch(e){err(e)}}}})))});
+  box.append(card);
+}
+async function removeBranchFromRoutes(pid,ids){for(const r of S.routes.filter(r=>r.projectId===pid)){const nb=(r.branchIds||[]).filter(id=>!ids.includes(id));if(nb.length!==(r.branchIds||[]).length)await updateDoc(D('routes',r.id),{branchIds:nb})}}
+function projBranches(box,p){
+  const all=S.branches.filter(b=>b.projectId===p.id),chains=[...new Set(all.map(x=>x.chain).filter(Boolean))].sort(),govs=[...new Set(all.map(x=>x.gov).filter(Boolean))].sort();
+  const ch=el('input',{placeholder:'السلسلة (مثلاً كارفور)',list:'chains'}),dl=el('datalist',{id:'chains'},chains.map(x=>el('option',{value:x}))),bcd=el('input',{placeholder:'كود الفرع (اختياري)',dir:'ltr'}),gv=el('select',{},el('option',{value:'',text:'— المحافظة —'}),GOV.map(g=>el('option',{text:g}))),bn=el('input',{placeholder:'اسم الفرع (مثلاً المعادي)'}),la=el('input',{placeholder:'خط العرض',inputmode:'decimal'}),lo=el('input',{placeholder:'خط الطول',inputmode:'decimal'}),ra=el('input',{placeholder:'النطاق بالمتر',inputmode:'numeric',value:'100'}),dy=el('select',{},DAYS.map(d=>el('option',{text:d}))),od=el('input',{placeholder:'الترتيب',inputmode:'numeric'});
+  box.append(el('div',{class:'c'},el('h2',{text:'إضافة فرع'}),ch,dl,el('div',{style:'height:8px'}),bn,el('div',{style:'height:8px'}),bcd,el('div',{style:'height:8px'}),gv,el('div',{class:'r',style:'margin-top:8px'},la,lo,el('button',{text:'📍 موقعي',on:{click:()=>pos().then(p=>{la.value=p.lat.toFixed(6);lo.value=p.lng.toFixed(6)}).catch(err)}})),el('div',{class:'r',style:'margin-top:8px'},ra,dy,od),
+    el('button',{class:'p',style:'margin-top:8px',text:'+ إضافة فرع',on:{click:async()=>{if(!ch.value.trim()||!bn.value.trim()||!gv.value||!la.value||!lo.value)return toast('السلسلة والفرع والمحافظة والموقع مطلوبين');const code=bcd.value.trim();if(code&&all.some(x=>String(x.code||'').trim().toLowerCase()===code.toLowerCase()))return toast('كود الفرع مستخدم بالفعل');const lat=+la.value,lng=+lo.value;if(isNaN(lat)||Math.abs(lat)>90||isNaN(lng)||Math.abs(lng)>180)return toast('الإحداثيات غير صالحة');try{await addDoc(C('branches'),{projectId:S.pid,code,chain:ch.value.trim(),gov:gv.value,name:bn.value.trim(),lat,lng,radius:+ra.value||100,day:dy.value,order:+od.value||0});bn.value=bcd.value=la.value=lo.value=od.value='';toast('تمت إضافة الفرع')}catch(e){err(e)}}}})));
+  const q=el('input',{placeholder:'🔍 بحث بالاسم أو الكود أو السلسلة (Enter)',value:PP.bq,on:{change:e=>{PP.bq=e.target.value;render()}}});
+  const sday=el('select',{on:{change:e=>{PP.bday=e.target.value;render()}}},el('option',{value:'',text:'كل الأيام'}),el('option',{value:'—',text:'بدون يوم'}),DAYS.map(d=>{const o=el('option',{value:d,text:d});if(d===PP.bday)o.selected=true;return o}));
+  const sgov=el('select',{on:{change:e=>{PP.bgov=e.target.value;render()}}},el('option',{value:'',text:'كل المحافظات'}),govs.map(g=>{const o=el('option',{value:g,text:g});if(g===PP.bgov)o.selected=true;return o}));
+  const sch=el('select',{on:{change:e=>{PP.bchain=e.target.value;render()}}},el('option',{value:'',text:'كل السلاسل'}),chains.map(c=>{const o=el('option',{value:c,text:c});if(c===PP.bchain)o.selected=true;return o}));
+  let list=all.filter(b=>{if(PP.bday==='—'&&b.day)return false;if(PP.bday&&PP.bday!=='—'&&dayOf(b)!==PP.bday)return false;if(PP.bgov&&b.gov!==PP.bgov)return false;if(PP.bchain&&b.chain!==PP.bchain)return false;const s=PP.bq.toLowerCase();if(s&&![b.name,b.code,b.chain,b.area,b.gov,b.conc].some(v=>String(v||'').toLowerCase().includes(s)))return false;return true}).sort((a,b)=>DAYS.indexOf(dayOf(a))-DAYS.indexOf(dayOf(b))||(a.order||0)-(b.order||0));
+  const sel=[...PP.selB].filter(id=>all.some(x=>x.id===id)),noLoc=all.filter(b=>b.lat==null||b.lng==null).length,pending=all.filter(b=>b.posPending).length;
+  const otherProjs=S.projects.filter(x=>x.id!==p.id),mvSel=otherProjs.length?el('select',{},otherProjs.map(x=>el('option',{value:x.id,text:x.name}))):null;
+  const card=el('div',{class:'c'},el('h2',{text:'قائمة الفروع'}),el('div',{class:'r'},q,sday,sgov,sch),
+    el('div',{class:'m',style:'margin-top:6px',text:`عرض ${list.length} من ${all.length} · بدون موقع: ${noLoc} · موقع بانتظار الاعتماد: ${pending}`}),
+    el('div',{class:'r',style:'margin-top:8px'},el('button',{class:'s',text:'☑ تحديد المعروض ('+list.length+')',on:{click:()=>{list.forEach(x=>PP.selB.add(x.id));render()}}}),el('button',{class:'s',text:'إلغاء التحديد',on:{click:()=>{PP.selB.clear();render()}}}),
+      sel.length?el('button',{class:'d s',text:'🗑 حذف المحدد ('+sel.length+')',on:{click:async()=>{if(!await confirmBox('حذف '+sel.length+' فرع نهائياً؟ هيتم شيلهم من خطوط السير كمان.'))return;try{await delDocs('branches',sel);await removeBranchFromRoutes(p.id,sel);PP.selB.clear();toast('تم حذف '+sel.length+' فرع')}catch(e){err(e)}}}}):''),
+      sel.length&&otherProjs.length?mvSel:'',sel.length&&otherProjs.length?el('button',{class:'s',text:'↪ نقل المحدد للمشروع',on:{click:async()=>{const tid=mvSel.value;if(!tid)return;if(!await confirmBox('نقل '+sel.length+' فرع للمشروع «'+(otherProjs.find(x=>x.id===tid)||{}).name+'»؟ هيتم شيلهم من خطوط سير المشروع الحالي.'))return;try{for(const id of sel)await updateDoc(D('branches',id),{projectId:tid});await removeBranchFromRoutes(p.id,sel);PP.selB.clear();toast('تم نقل '+sel.length+' فرع')}catch(e){err(e)}}}}):'');
+  if(!list.length)card.append(empty(all.length?'لا توجد نتائج مطابقة للفلاتر.':'لا توجد فروع بعد. أضف فرعاً أو استورد من Excel.'));
+  list.forEach(b=>{const chk=el('input',{type:'checkbox',...(PP.selB.has(b.id)?{checked:''}:{}),on:{change:e=>{e.target.checked?PP.selB.add(b.id):PP.selB.delete(b.id);render()}}});
+    card.append(el('div',{class:'i'},chk,el('div',{class:'n'},el('div',{text:`${b.code?b.code+' · ':''}${bl(b)}${b.area?' · '+b.area:''} · ${dayOf(b)||'—'}`}),b.lat!=null?el('a',{class:'m',href:`https://www.google.com/maps?q=${b.lat},${b.lng}`,target:'_blank',rel:'noopener',text:`${b.lat}, ${b.lng} · نطاق ${b.radius}م`}):el('div',{class:'m',style:'color:var(--d)',text:'⚠ بدون موقع'}),b.posPending?el('div',{class:'m',text:'🟡 موقع مثبّت من المنسق — راجعه ثم اعتمده'}):''),
+      b.posPending?el('button',{class:'s',text:'✔ اعتماد',on:{click:()=>updateDoc(D('branches',b.id),{posPending:false}).then(()=>toast('تم اعتماد الموقع')).catch(err)}}):'',el('button',{class:'s',text:'✏️',on:{click:()=>openDrawer('تعديل فرع',editBranch(b))}}),el('button',{class:'d s',text:'🗑',on:{click:async()=>{if(await confirmBox('حذف الفرع «'+bl(b)+'»؟ هيتم شيله من خطوط السير كمان.'))try{await deleteDoc(D('branches',b.id));await removeBranchFromRoutes(p.id,[b.id]);PP.selB.delete(b.id);toast('تم حذف الفرع')}catch(e){err(e)}}}})));});
+  box.append(card);
+}
+function projIO(box,p){
+  box.append(importCard());
+  const prs=S.products.filter(x=>x.projectId===p.id),bs=S.branches.filter(x=>x.projectId===p.id);
+  box.append(el('div',{class:'c'},el('h2',{text:'تصدير Excel'}),el('div',{class:'m',text:'تصدير بيانات المشروع المختار كملف Excel يقدر يتعدل ويتستورد تاني.'}),
+    el('div',{class:'r',style:'margin-top:8px'},el('button',{class:'s',text:'⬇ تصدير المنتجات ('+prs.length+')',on:{click:()=>expProdXlsx(p)}}),el('button',{class:'s',text:'⬇ تصدير الفروع ('+bs.length+')',on:{click:()=>expBranchXlsx(p)}}))));
+  box.append(el('div',{class:'c'},el('h2',{text:'نسخة احتياطية / استعادة'}),el('div',{class:'m',text:'نزّل نسخة JSON كاملة للمشروع (بياناته + منتجاته + فروعه + قوالبه + خطوط سيره) أو استعد نسخة كاملة كمشروع جديد.'}),
+    el('div',{class:'r',style:'margin-top:8px'},el('button',{class:'p',text:'💾 تنزيل نسخة احتياطية',on:{click:()=>backupProject(p)}}),el('input',{type:'file',accept:'.json',title:'استعادة نسخة احتياطية',on:{change:async e=>{const f=e.target.files[0];e.target.value='';if(f){try{await restoreProject(f)}catch(x){toast('تعذّر الاستعادة: '+(x.message||x))}}}}}))));
+}
+function updateProjTab(k){PP.tab=k;render()}
+async function expProdXlsx(p){
+  const rs=S.products.filter(x=>x.projectId===p.id);if(!rs.length)return toast('لا توجد منتجات للتصدير');
+  const head=['المنتج','العائلة','الكود','التصنيف','البراند','الباركود','السعر','الوحدة','MSL','الحالة'];
+  const rows=rs.map(x=>[x.name||'',x.family||'',x.code||'',x.category||'',x.brand||'',x.barcode||'',x.price==null?'':x.price,x.unit||'',x.msl||'',x.active===false?'موقوف':'نشط']);
+  await saveXlsx(head,rows,'منتجات_'+safeName(p.name)+'_'+ymd());
+}
+async function expBranchXlsx(p){
+  const rs=S.branches.filter(x=>x.projectId===p.id);if(!rs.length)return toast('لا توجد فروع للتصدير');
+  const head=['Code','Chains_Ar','Branch Name','Governorate','Area','Day of visit Ar','order','Lat','Lng','Radius','Conc','Classification'];
+  const rows=rs.map(b=>[b.code||'',b.chain||'',b.name||'',b.gov||'',b.area||'',b.day||'',b.order==null?'':b.order,b.lat==null?'':b.lat,b.lng==null?'':b.lng,b.radius||'',b.conc||'',b.classification||'']);
+  await saveXlsx(head,rows,'فروع_'+safeName(p.name)+'_'+ymd());
+}
+function backupProject(p){
+  const {id,...pd}=p,data={v:1,ts:Date.now(),project:pd,products:S.products.filter(x=>x.projectId===p.id),branches:S.branches.filter(x=>x.projectId===p.id),templates:S.templates.filter(x=>x.projectId===p.id),routes:S.routes.filter(x=>x.projectId===p.id)};
+  dlText('نسخة_احتياطية_'+safeName(p.name)+'_'+ymd()+'.json',JSON.stringify(data));toast('تم تنزيل النسخة الاحتياطية');
+}
+async function restoreProject(file){
+  const d=JSON.parse(await file.text());if(!d||!d.project)throw new Error('ملف النسخة الاحتياطية غير صالح');
+  const np=await addDoc(C('projects'),{name:(d.project.name||'مشروع')+' (مستعاد)',company:d.project.company||'',supervisor:d.project.supervisor||'',startDate:d.project.startDate||'',endDate:d.project.endDate||'',active:true});const pid=np.id,bmap={};
+  for(const b of d.branches||[]){const {id,...bd}=b;const r=await addDoc(C('branches'),{...bd,projectId:pid});if(id)bmap[id]=r.id}
+  for(const x of d.products||[]){const {id,...xd}=x;await addDoc(C('products'),{...xd,projectId:pid})}
+  for(const t of d.templates||[]){const {id,...td}=t;await addDoc(C('templates'),{...td,projectId:pid})}
+  for(const r of d.routes||[]){const {id,...rd}=r,ids=(r.branchIds||[]).map(x=>bmap[x]).filter(Boolean),cu=(r.coordUids||[]).filter(uid=>S.users.some(u=>u.id===uid));await addDoc(C('routes'),{...rd,projectId:pid,merchCode:'',branchIds:ids,coordUids:cu});if(cu.length&&ids.length)await syncAccess(ids,cu)}
+  S.pid=pid;PP.tab='overview';toast('تم استعادة المشروع: '+(d.project.name||''));render();
+}
+async function delProject(p){
+  const bs=S.branches.filter(b=>b.projectId===p.id),prs=S.products.filter(x=>x.projectId===p.id),rts=S.routes.filter(r=>r.projectId===p.id),tps=S.templates.filter(t=>t.projectId===p.id);
+  if(!await typeConfirm(`حذف المشروع «${p.name}» نهائياً؟\nهيتم مسح ${bs.length} فرع، ${prs.length} منتج، ${rts.length} خط سير، ${tps.length} قالب، وكل الزيارات والتقارير المرتبطة.\nاكتب اسم المشروع للتأكيد:`,p.name,'حذف نهائي'))return;
+  try{toast('جاري حذف بيانات المشروع…');
+    for(const c of['visits','reports']){try{const s=await getDocs(query(C(c),where('projectId','==',p.id)));await delDocs(c,s.docs.map(d=>d.id))}catch(e){}}
+    await delDocs('products',prs.map(x=>x.id));await delDocs('branches',bs.map(x=>x.id));await delDocs('routes',rts.map(x=>x.id));await delDocs('templates',tps.map(x=>x.id));
+    const bid=new Set(bs.map(b=>b.id));
+    try{const pls=await getDocs(C('plans'));for(const d of pls.docs){const ids=d.data().branchIds||[];if(!ids.some(id=>bid.has(id)))continue;const rest=ids.filter(id=>!bid.has(id));if(rest.length)await updateDoc(D('plans',d.id),{branchIds:rest});else await deleteDoc(D('plans',d.id))}}catch(e){}
+    for(const sc of S.schedules){const days=sc.days||{};let ch=false;const nd={};DAYS.forEach(d=>{const a=(days[d]||[]).filter(id=>!bid.has(id));if(a.length!==(days[d]||[]).length)ch=true;nd[d]=a});if(ch)await updateDoc(D('schedules',sc.id),{days:nd})}
+    for(const u of S.users){const rem=(u.branchIds||[]).filter(id=>bid.has(id));for(let i=0;i<rem.length;i+=400)await updateDoc(D('users',u.id),{branchIds:arrayRemove(...rem.slice(i,i+400))})}
+    await deleteDoc(D('projects',p.id));PP.tab='overview';toast('تم حذف المشروع وكل بياناته');
+  }catch(e){err(e)}
 }
 /* ---------- Admin: coordinators ---------- */
 function checklist(sel){
@@ -337,64 +464,77 @@ let dip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e
 $('#ins').addEventListener('click',()=>{if(dip){dip.prompt();dip=null;$('#ins').style.display='none'}});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 /* ---------- Excel import & editing ---------- */
-const ED={b:null,p:null},IM={kind:'',pid:'',rows:[],dup:0,nopos:0,bad:[]};
+const ED={b:null,p:null},IM={kind:'',pid:'',rows:[],dup:0,upd:0,nopos:0,bad:[]};
 const nz=h=>String(h).trim().toLowerCase().replace(/\s+/g,''),pickv=(r,names)=>{for(const k of Object.keys(r))if(names.includes(nz(k)))return r[k];return ''};
-const BN={chain:['chains_ar','السلسلة','سلسلة','chain'],chainEn:['chains'],name:['الفرع','اسمالفرع','فرع','branch','name','branchname'],gov:['المحافظة','محافظة','gov','governorate'],lat:['خطالعرض','lat','latitude'],lng:['خطالطول','lng','lon','longitude'],radius:['النطاق','radius'],day:['اليوم','day'],order:['الترتيب','order'],code:['code','كود','الكود','كودالفرع'],cls:['classification'],conc:['conc'],street:['street','الشارع','العنوان'],area:['area','المنطقة'],merchCode:['merchandiserscode','كودالمندوب'],merchName:['merchandisersnamear','اسمالمندوب'],title:['title']};
-const PN={name:['المنتج','اسمالمنتج','منتج','name','product'],family:['العائلة','عائلةالمنتج','family'],code:['الكود','كودالمنتج','code'],category:['category','التصنيف','الفئة'],brand:['brand','البراند','الماركة'],barcode:['barcode','الباركود'],msl:['msl']};
+const BN={chain:['chains_ar','السلسلة','سلسلة','chain'],chainEn:['chains'],name:['الفرع','اسمالفرع','فرع','branch','name','branchname'],gov:['المحافظة','محافظة','gov','governorate'],lat:['خطالعرض','lat','latitude'],lng:['خطالطول','lng','lon','longitude'],radius:['النطاق','radius'],day:['اليوم','day','dayofvisitar','dayofvisit'],order:['الترتيب','order'],code:['code','كود','الكود','كودالفرع'],cls:['classification'],conc:['conc'],street:['street','الشارع','العنوان'],area:['area','المنطقة'],merchCode:['merchandiserscode','كودالمندوب'],merchName:['merchandisersnamear','اسمالمندوب'],title:['title']};
+const PN={name:['المنتج','اسمالمنتج','منتج','name','product'],family:['العائلة','عائلةالمنتج','family'],code:['الكود','كودالمنتج','code'],category:['category','التصنيف','الفئة'],brand:['brand','البراند','الماركة'],barcode:['barcode','الباركود'],msl:['msl'],price:['السعر','price'],unit:['الوحدة','unit','وحدةالقياس']};
 const num=v=>v===''||v==null?null:(isNaN(+v)?NaN:+v),bk=x=>[x.chain,x.name,x.gov].map(v=>String(v||'').trim().toLowerCase()).join('|');
 async function dlTemplate(kind){await loadX();const rows=kind==='branches'?[['السلسلة','الفرع','المحافظة','خط العرض','خط الطول','النطاق','اليوم','الترتيب'],['كارفور','المعادي','القاهرة',29.9602,31.2569,100,'السبت',1]]:[['المنتج','العائلة','الكود','التصنيف','البراند','الباركود'],['منتج تجريبي','عائلة 1','P001','Mondelez','Cadbury','']];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Sheet1');XLSX.writeFile(wb,kind+'_template.xlsx')}
 async function readFile(file,kind){
-  await loadX();const wb=XLSX.read(await file.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}),out=[],bad=[],groups={};let dup=0,nopos=0;
+  await loadX();const wb=XLSX.read(await file.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}),out=[],bad=[],groups={};let dup=0,nopos=0,upd=0;
   const cur=(kind==='branches'?S.branches:S.products).filter(x=>x.projectId===S.pid),keyOf=x=>String(kind==='branches'?(x.code?'c:'+x.code:bk(x)):(x.code||x.name)).toLowerCase(),seen=new Map(cur.map(x=>[keyOf(x),x.id]));
+  const curP=S.products.filter(x=>x.projectId===S.pid),byCode=new Map(curP.filter(x=>x.code).map(x=>[String(x.code).trim().toLowerCase(),x])),seenSheet=new Set();
   rows.forEach((r,i)=>{const at=i+2;
     if(kind==='branches'){const g=k=>String(pickv(r,BN[k])).trim(),name=g('name');if(!name){bad.push(at+': اسم الفرع ناقص');return}
       const la=num(g('lat')),lo=num(g('lng'));if((la!=null&&(isNaN(la)||Math.abs(la)>90))||(lo!=null&&(isNaN(lo)||Math.abs(lo)>180))){bad.push(at+': إحداثيات غير صالحة');return}
-      const d=g('day'),chainEn=g('chainEn'),mc=g('merchCode'),mn=g('merchName'),o={code:g('code'),chain:g('chain')||chainEn,chainEn,name,gov:g('gov'),area:g('area'),street:g('street'),classification:g('cls'),conc:g('conc'),merchCode:mc==='-'?'':mc,merchName:mn==='-'?'':mn,title:g('title'),lat:la,lng:lo,radius:num(g('radius'))||100,day:DAYS.includes(d)?d:'',order:num(g('order'))||0};
+      const d=g('day'),fd=fixDay(d);if(d&&!fd){bad.push(at+': يوم غير معروف «'+d+'» — استخدم: السبت / الأحد / الاثنين / الثلاثاء / الأربعاء / الخميس / الجمعة');return}
+      const chainEn=g('chainEn'),mc=g('merchCode'),mn=g('merchName'),o={code:g('code'),chain:g('chain')||chainEn,chainEn,name,gov:g('gov'),area:g('area'),street:g('street'),classification:g('cls'),conc:g('conc'),merchCode:mc==='-'?'':mc,merchName:mn==='-'?'':mn,title:g('title'),lat:la,lng:lo,radius:num(g('radius'))||100,day:fd,order:num(g('order'))||0};
       const k=keyOf(o);let id=seen.get(k);
       if(id)dup++;else{id=doc(C('branches')).id;seen.set(k,id);if(la==null||lo==null){o.lat=o.lng=null;nopos++}o._id=id;out.push(o)}
       if(o.merchCode)(groups[o.merchCode]=groups[o.merchCode]||{name:o.merchName,title:o.title,ids:[]}).ids.push(id)}
     else{const name=String(pickv(r,PN.name)).trim();if(!name){bad.push(at+': اسم المنتج ناقص');return}
-      const o={name,family:String(pickv(r,PN.family)).trim(),code:String(pickv(r,PN.code)).trim(),category:String(pickv(r,PN.category)).trim(),brand:String(pickv(r,PN.brand)).trim(),barcode:String(pickv(r,PN.barcode)).trim(),msl:String(pickv(r,PN.msl)).trim(),image:''},k=String(o.code||o.name).toLowerCase();if(seen.has(k)){dup++;return}seen.set(k,1);out.push(o)}});
+      const code=String(pickv(r,PN.code)).trim(),key=(code||name).toLowerCase();
+      if(seenSheet.has(key)){dup++;bad.push(at+': منتج مكرر داخل الشيت «'+(code||name)+'» — هيتخطى');return}
+      const pr=num(String(pickv(r,PN.price)).trim());if(pr!=null&&(isNaN(pr)||pr<0)){bad.push(at+': سعر غير صالح للمنتج «'+name+'»');return}
+      seenSheet.add(key);
+      const ex=code?byCode.get(code.toLowerCase()):curP.find(x=>String(x.name||'').trim().toLowerCase()===name.toLowerCase());
+      const o={name,family:String(pickv(r,PN.family)).trim(),code,category:String(pickv(r,PN.category)).trim(),brand:String(pickv(r,PN.brand)).trim(),barcode:String(pickv(r,PN.barcode)).trim(),msl:String(pickv(r,PN.msl)).trim(),price:pr!=null?pr:(ex&&ex.price!=null?ex.price:null),unit:String(pickv(r,PN.unit)).trim()||(ex&&ex.unit)||'',image:(ex&&ex.image)||'',active:ex?ex.active!==false:true};
+      if(ex){o._id=ex.id;upd++}
+      out.push(o)}});
   const rts=Object.entries(groups).map(([code,gp])=>({merchCode:code,name:'مندوب '+code+(gp.name?' - '+gp.name:''),kind:gp.title,ids:[...new Set(gp.ids)],exists:S.routes.some(x=>x.projectId===S.pid&&x.merchCode===code),coordUids:S.users.filter(u=>String(u.code||'')===code).map(u=>u.id)}));
-  Object.assign(IM,{kind,pid:S.pid,rows:out,dup,nopos,bad,rts,days:[]});render();
+  Object.assign(IM,{kind,pid:S.pid,rows:out,dup,upd,nopos,bad,rts,days:[]});render();
 }
-async function commitIM(){try{const c=IM.kind;
+async function commitIM(){try{const c=IM.kind;if(!IM.rows.length)return toast('لا توجد صفوف صالحة للاستيراد');
+  if(IM.bad.length&&!await confirmBox('فيه '+IM.bad.length+' ملاحظة/خطأ في الشيت. هيتستورد '+IM.rows.length+' صف صالح ويتجاهل الباقي. تحب تكمل؟'))return;
   for(let i=0;i<IM.rows.length;i+=400){const b=writeBatch(db);IM.rows.slice(i,i+400).forEach(r=>{const {_id,...d}=r;b.set(_id?D(c,_id):doc(C(c)),{...d,projectId:IM.pid})});await b.commit()}
   let rn=0;if(c==='branches')for(const r of IM.rts.filter(x=>!x.exists)){await addDoc(C('routes'),{projectId:IM.pid,name:r.name,kind:r.kind||'',merchCode:r.merchCode,branchIds:r.ids,days:IM.days,coordUids:r.coordUids,active:true});if(r.coordUids.length)await syncAccess(r.ids,r.coordUids);rn++}
-  toast('تم استيراد '+IM.rows.length+(rn?' وإنشاء '+rn+' خط سير':''));IM.kind='';render()}catch(e){err(e)}}
+  const fresh=IM.rows.filter(r=>!r._id).length,updc=IM.rows.length-fresh;
+  toast('تم استيراد '+IM.rows.length+' صف'+(updc?' ('+fresh+' جديد + '+updc+' تحديث)':'')+(rn?' وإنشاء '+rn+' خط سير':''));IM.kind='';render()}catch(e){err(e)}}
 function importCard(){
-  const c=el('div',{class:'c'},el('h2',{text:'استيراد من Excel (للمشروع المختار)'}));
-  const row=(kind,label)=>el('div',{class:'r',style:'margin-top:8px'},el('b',{text:label}),el('button',{class:'s',text:'⬇ نموذج',on:{click:()=>dlTemplate(kind).catch(x=>toast(x.message||x))}}),el('input',{type:'file',accept:'.xlsx,.xls,.csv',on:{change:async e=>{const f=e.target.files[0];if(!f)return;try{await readFile(f,kind)}catch(x){toast(x.message||x)}}}}));
+  const c=el('div',{class:'c'},el('h2',{text:'استيراد من Excel (للمشروع المختار)'}),el('div',{class:'m',text:'للفروع: يضيف الفروع الجديدة وينشئ خطوط سير حسب كود المندوب (الموجود بيتخطى). للمنتجات: الجديد يتضاف والموجود بنفس الكود بيتحدّث.'}));
+  const row=(kind,label)=>el('div',{class:'r',style:'margin-top:8px'},el('b',{text:label}),el('button',{class:'s',text:'⬇ نموذج',on:{click:()=>dlTemplate(kind).catch(x=>toast(x.message||x))}}),el('input',{type:'file',accept:'.xlsx,.xls,.csv',on:{change:async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{await readFile(f,kind)}catch(x){toast(x.message||x)}}}}));
   c.append(row('branches','الفروع / خط السير'),row('products','المنتجات'));
-  if(IM.kind){const pn=(S.projects.find(p=>p.id===IM.pid)||{}).name,br=IM.kind==='branches';
+  if(IM.kind){const pn=(S.projects.find(p=>p.id===IM.pid)||{}).name,br=IM.kind==='branches',fresh=IM.rows.filter(r=>!r._id).length,updc=IM.rows.length-fresh,errs=IM.bad.length;
     c.append(el('div',{class:'m',style:'margin-top:10px',text:'معاينة '+(br?'الفروع':'المنتجات')+' ← مشروع: '+pn}),
-      el('div',{text:'✅ جديد: '+IM.rows.length+' · ⏭ موجود/مكرر: '+IM.dup+(br?' · ⚠ بدون موقع: '+IM.nopos:'')+' · ❌ أخطاء: '+IM.bad.length}));
-    if(IM.bad.length)c.append(el('div',{class:'m',text:IM.bad.slice(0,8).join(' | ')}));
+      el('div',{style:'margin-top:4px'},el('span',{style:'color:var(--ok)',text:'✅ جديد: '+fresh}),' · ',el('span',{text:br?('⏭ موجود/مكرر: '+IM.dup):('🔄 تحديث موجود: '+updc)}),br?el('span',{text:' · ⚠ بدون موقع: '+IM.nopos}):'', ' · ',el('span',{style:errs?'color:var(--d)':'color:var(--ok)',text:'❌ أخطاء/ملاحظات: '+errs})));
+    if(IM.bad.length){const bl2=el('div',{style:'max-height:180px;overflow:auto;margin-top:6px;font-size:13px;line-height:1.8;color:var(--d)'});IM.bad.slice(0,80).forEach(x=>bl2.append(el('div',{text:'• '+x})));if(IM.bad.length>80)bl2.append(el('div',{class:'m',text:'… و '+(IM.bad.length-80)+' أخرى'}));c.append(bl2)}
     if(br&&IM.rts.length){const nw=IM.rts.filter(x=>!x.exists);
       c.append(el('div',{style:'margin-top:8px',text:'🛣️ خطوط السير (حسب كود المندوب): '+nw.length+' جديد'+(nw.length<IM.rts.length?' · '+(IM.rts.length-nw.length)+' موجود (اتخطّى)':'')+' · مربوط بمنسق بالكود: '+nw.filter(x=>x.coordUids.length).length}),
         el('div',{class:'m',text:nw.slice(0,5).map(r=>r.name+': '+r.ids.length+' فرع').join(' | ')}),
         el('label',{text:'أيام الخطوط الجديدة (تقدر تعدّلها بعدين)'}),el('div',{class:'r'},DAYS.map(d=>el('button',{class:'s'+(IM.days.includes(d)?' on':''),text:d,on:{click:()=>{IM.days=IM.days.includes(d)?IM.days.filter(x=>x!==d):[...IM.days,d];render()}}}))))}
-    const t=el('table'),cols=br?['code','chain','name','gov','area','merchCode']:['name','family','code'],h=el('tr');cols.forEach(x=>h.append(el('th',{text:x})));t.append(h);
-    IM.rows.slice(0,6).forEach(r=>{const tr=el('tr');cols.forEach(x=>tr.append(el('td',{text:r[x]==null?'':r[x]})));t.append(tr)});
+    const t=el('table'),cols=br?['code','chain','name','gov','area','merchCode']:['name','family','code','brand','price','unit'],h=el('tr');cols.forEach(x=>h.append(el('th',{text:x})));t.append(h);
+    IM.rows.slice(0,8).forEach(r=>{const tr=el('tr');cols.forEach((x,ci)=>tr.append(el('td',{text:r[x]==null?'':String(r[x])+(r._id&&ci===0?' (تحديث)':'')})));t.append(tr)});
     c.append(el('div',{class:'w',style:'margin-top:6px'},t),el('div',{class:'r',style:'margin-top:8px'},el('button',{class:'p',text:'تأكيد الاستيراد',on:{click:commitIM}}),el('button',{text:'إلغاء',on:{click:()=>{IM.kind='';render()}}})))}
   return c;
 }
 function editBranch(b){
-  const chain=el('input',{value:b.chain||'',placeholder:'السلسلة'}),name=el('input',{value:b.name||'',placeholder:'الفرع'}),
+  const code=el('input',{value:b.code||'',placeholder:'كود الفرع',dir:'ltr'}),chain=el('input',{value:b.chain||'',placeholder:'السلسلة'}),name=el('input',{value:b.name||'',placeholder:'الفرع'}),
     gov=el('select',{},el('option',{value:'',text:'— المحافظة —'}),[...(b.gov&&!GOV.includes(b.gov)?[b.gov]:[]),...GOV].map(g=>{const o=el('option',{text:g});if(g===b.gov)o.selected=true;return o})),
     lat=el('input',{value:b.lat==null?'':b.lat,placeholder:'خط العرض',inputmode:'decimal'}),lng=el('input',{value:b.lng==null?'':b.lng,placeholder:'خط الطول',inputmode:'decimal'}),
     radius=el('input',{value:b.radius==null?100:b.radius,placeholder:'النطاق م',inputmode:'numeric'}),
     day=el('select',{},el('option',{value:'',text:'— اليوم —'}),DAYS.map(d=>{const o=el('option',{text:d});if(d===b.day)o.selected=true;return o})),order=el('input',{value:b.order==null?'':b.order,placeholder:'الترتيب',inputmode:'numeric'});
-  return el('div',{class:'c',style:'background:var(--bg)'},chain,el('div',{style:'height:6px'}),name,el('div',{style:'height:6px'}),gov,
+  return el('div',{class:'c',style:'background:var(--bg)'},code,el('div',{style:'height:6px'}),chain,el('div',{style:'height:6px'}),name,el('div',{style:'height:6px'}),gov,
     el('div',{class:'r',style:'margin-top:6px'},lat,lng,el('button',{text:'📍 موقعي',on:{click:()=>pos().then(p=>{lat.value=p.lat.toFixed(6);lng.value=p.lng.toFixed(6)}).catch(err)}})),el('div',{class:'r',style:'margin-top:6px'},radius,day,order),
-    el('button',{class:'p',style:'margin-top:8px',text:'حفظ',on:{click:async()=>{const la=num(lat.value),lo=num(lng.value);if(!name.value.trim()||isNaN(la)||isNaN(lo))return toast('تأكد من الاسم والإحداثيات');
-      try{await updateDoc(D('branches',b.id),{chain:chain.value.trim(),name:name.value.trim(),gov:gov.value,lat:la,lng:lo,radius:+radius.value||100,day:day.value,order:+order.value||0});closeDrawer();toast('تم الحفظ')}catch(e){err(e)}}}}));
+    el('button',{class:'p',style:'margin-top:8px',text:'حفظ',on:{click:async()=>{if(!name.value.trim())return toast('اسم الفرع مطلوب');const la=lat.value.trim()===''?null:+lat.value,lo=lng.value.trim()===''?null:+lng.value;if((la==null)!==(lo==null))return toast('أدخل خط العرض والطول معاً أو اتركهما فارغين');if(la!=null&&(isNaN(la)||Math.abs(la)>90||isNaN(lo)||Math.abs(lo)>180))return toast('الإحداثيات غير صالحة');const cd=code.value.trim();if(cd&&S.branches.some(x=>x.id!==b.id&&x.projectId===b.projectId&&String(x.code||'').trim().toLowerCase()===cd.toLowerCase()))return toast('كود الفرع مستخدم بالفعل في نفس المشروع');
+      try{await updateDoc(D('branches',b.id),{code:cd,chain:chain.value.trim(),name:name.value.trim(),gov:gov.value,lat:la,lng:lo,radius:+radius.value||100,day:day.value,order:+order.value||0});closeDrawer();toast('تم الحفظ')}catch(e){err(e)}}}}));
 }
-function editProd(p){
-  const nm=el('input',{value:p.name||'',placeholder:'الاسم'}),fm=el('input',{value:p.family||'',placeholder:'العائلة'}),cd=el('input',{value:p.code||'',placeholder:'الكود',dir:'ltr'}),ct=el('input',{value:p.category||'',placeholder:'التصنيف (Category)'}),brd=el('input',{value:p.brand||'',placeholder:'البراند'}),bcd=el('input',{value:p.barcode||'',placeholder:'الباركود',dir:'ltr'}),im=el('input',{type:'file',accept:'image/*'});
-  return el('div',{class:'c',style:'background:var(--bg)'},nm,el('div',{class:'r',style:'margin-top:6px'},fm,cd),el('div',{class:'r',style:'margin-top:6px'},ct,brd,bcd),el('label',{text:'استبدال الصورة (اختياري)'}),im,
-    el('button',{class:'p',style:'margin-top:8px',text:'حفظ',on:{click:async()=>{if(!nm.value.trim())return toast('الاسم مطلوب');try{const d={name:nm.value.trim(),family:fm.value.trim(),code:cd.value.trim(),category:ct.value.trim(),brand:brd.value.trim(),barcode:bcd.value.trim()};if(im.files[0])d.image=await shrink(im.files[0]);await updateDoc(D('products',p.id),d);closeDrawer();toast('تم الحفظ')}catch(e){err(e)}}}}));
+function editProd(p,pid){
+  pid=pid||p.projectId;
+  const nm=el('input',{value:p.name||'',placeholder:'الاسم'}),fm=el('input',{value:p.family||'',placeholder:'العائلة'}),cd=el('input',{value:p.code||'',placeholder:'الكود',dir:'ltr'}),ct=el('input',{value:p.category||'',placeholder:'التصنيف (Category)'}),brd=el('input',{value:p.brand||'',placeholder:'البراند'}),bcd=el('input',{value:p.barcode||'',placeholder:'الباركود',dir:'ltr'}),prc=el('input',{value:p.price==null?'':p.price,placeholder:'السعر',inputmode:'decimal',dir:'ltr'}),un=el('input',{value:p.unit||'',placeholder:'وحدة القياس'}),im=el('input',{type:'file',accept:'image/*'});
+  return el('div',{class:'c',style:'background:var(--bg)'},nm,el('div',{class:'r',style:'margin-top:6px'},fm,cd),el('div',{class:'r',style:'margin-top:6px'},ct,brd,bcd),el('div',{class:'r',style:'margin-top:6px'},prc,un),el('label',{text:'استبدال الصورة (اختياري)'}),im,
+    el('button',{class:'p',style:'margin-top:8px',text:'حفظ',on:{click:async()=>{if(!nm.value.trim())return toast('الاسم مطلوب');const code=cd.value.trim(),bar=bcd.value.trim();if(S.products.some(x=>x.id!==p.id&&x.projectId===pid&&((code&&String(x.code||'').trim().toLowerCase()===code.toLowerCase())||(bar&&String(x.barcode||'').trim()===bar))))return toast('كود أو باركود المنتج مستخدم لمنتج آخر');const pr=prc.value.trim()===''?null:+prc.value;if(pr!=null&&(isNaN(pr)||pr<0))return toast('السعر غير صالح');
+      try{const d={name:nm.value.trim(),family:fm.value.trim(),code,category:ct.value.trim(),brand:brd.value.trim(),barcode:bar,price:pr,unit:un.value.trim()};if(im.files[0])d.image=await shrink(im.files[0]);await updateDoc(D('products',p.id),d);closeDrawer();toast('تم الحفظ')}catch(e){err(e)}}}}));
 }
 /* ---------- Routes & template copy ---------- */
 const RT={open:false,id:null,name:'',branchIds:[],days:[],coords:[],q:''};
