@@ -167,12 +167,13 @@ function coordAdmin(){
       el('button',{style:'margin-top:8px',text:'إنشاء الكل',on:{click:async()=>{const out=[];for(const ln of bk.value.split('\n').map(x=>x.trim()).filter(Boolean)){const p=ln.split(/[,\t]/).map(x=>x.trim());const[n,u,w]=p.length>=3?p:[p[0],p[0],p[1]];try{if(!u||!w||w.length<6)throw new Error('بيانات ناقصة');await mkUser(n,u,w,cl.get())}catch(e){out.push((u||ln)+': '+(e.code==='auth/email-already-in-use'?'مستخدم':(e.message||e)))}}toast(out.length?'لم تتم الإضافة:\n'+out.join('\n'):'تمت إضافة الكل');bk.value=''}}})));
   }
   const q=CS.q.trim().toLowerCase();
-  const L=S.users.filter(u=>(CS.f==='all'||(CS.f==='on')===(u.active!==false))&&(!q||(u.name||'').toLowerCase().includes(q)||(u.email||'').toLowerCase().includes(q))).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const pbs=new Set(S.branches.filter(b=>b.projectId===S.pid).map(b=>b.id)),pcnt=u=>(u.branchIds||[]).filter(id=>pbs.has(id)).length;
+  const L=S.users.filter(u=>(pcnt(u)>0||!(u.branchIds||[]).length)&&(CS.f==='all'||(CS.f==='on')===(u.active!==false))&&(!q||(u.name||'').toLowerCase().includes(q)||(u.email||'').toLowerCase().includes(q))).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   const pages=Math.max(1,Math.ceil(L.length/50));if(CS.pg>=pages)CS.pg=0;
   const t=el('table'),h=el('tr');['الاسم','المستخدم','الكود','كلمة المرور','الفروع','الحالة','إجراءات'].forEach(x=>h.append(el('th',{text:x})));t.append(h);
   L.slice(CS.pg*50,CS.pg*50+50).forEach(u=>{
     const pwd=(S.creds.find(c=>c.id===u.id)||{}).password,on=u.active!==false,r=el('tr');
-    [u.name,uname(u),u.code||'—',pwd?(CS.show?pwd:'••••••'):'—',(u.branchIds||[]).length,on?'نشط':'موقوف'].forEach(x=>r.append(el('td',{text:x})));
+    [u.name,uname(u),u.code||'—',pwd?(CS.show?pwd:'••••••'):'—',pcnt(u),on?'نشط':'موقوف'].forEach(x=>r.append(el('td',{text:x})));
     r.append(el('td',{},el('button',{class:'s',text:'✏️',on:{click:()=>openDrawer('تعديل منسق',editCoord(u))}}),' ',el('button',{class:'s',text:on?'⏸':'▶',on:{click:()=>updateDoc(D('users',u.id),{active:!on})}}),' ',
       el('button',{class:'d s',text:'🗑',on:{click:()=>ok(async()=>{if(!await confirmBox('حذف المنسق نهائياً؟'))return;let go=true;try{await asUser(u,cu=>deleteUser(cu))}catch(e){go=await confirmBox('تعذّر حذف الحساب من Firebase ('+(e.message||e)+'). حذف بياناته من التطبيق فقط؟')}if(!go)return;await deleteDoc(D('users',u.id));await deleteDoc(D('creds',u.id))})}})));
     t.append(r);
