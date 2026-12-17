@@ -71,6 +71,7 @@ $('#th').addEventListener('click',()=>{const t=isDark()?'light':'dark';root.setA
 const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,y]of Object.entries(a)){if(x==='on')for(const[v,f]of Object.entries(y))e.addEventListener(v,f);else if(x==='text')e.textContent=y;else if(x==='value')e.value=y;else e.setAttribute(x,y)}k.flat().forEach(c=>e.append(c));if(t==='button'){const q=IBM[e.textContent.replace(/\ufe0f/g,'')];if(q){e.textContent='';e.append(ico(q[0],16));e.title=e.title||q[1];e.classList.add('ib')}}else if(t==='td'){const q=BDG[e.textContent];if(q){const sp=document.createElement('span');sp.className='bd '+q;sp.textContent=e.textContent;e.textContent='';e.append(sp)}}return e};
 const S={projects:[],products:[],branches:[],visits:[],users:[],creds:[],live:[],templates:[],reports:[],plans:[],routes:[],schedules:[],sched:null,days:[],leaves:[],day:null,from:Date.now()-30*864e5,pid:'',tab:'today',me:null,admin:false,busy:false};
 const DAYS=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'],ST=['متوفر','غير متوفر'];
+const dayN=t=>String(t||'').trim().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/^ال/,''),DAYK=Object.fromEntries(DAYS.map(d=>[dayN(d),d])),parseDays=t=>DAYS.filter(d=>String(t||'').split(/[\s\-–—,،\/+|;؛]+/).some(x=>DAYK[dayN(x)]===d)),bdays=b=>b&&b.days&&b.days.length?b.days:(b&&b.day?[b.day]:[]),hasDay=(b,d)=>bdays(b).includes(d),dtxt=b=>bdays(b).join(' - ');
 const GOV=['القاهرة','الجيزة','الإسكندرية','القليوبية','الشرقية','الدقهلية','الغربية','المنوفية','البحيرة','كفر الشيخ','دمياط','بورسعيد','الإسماعيلية','السويس','شمال سيناء','جنوب سيناء','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','البحر الأحمر','الوادي الجديد','مطروح'];
 const bl=b=>`${b.chain?b.chain+' - ':''}${b.name}${b.gov?' ('+b.gov+')':''}`;
 const shrink=(f,mx=500,q=.7,label)=>new Promise((ok,no)=>{const i=new Image,u=URL.createObjectURL(f);i.onload=()=>{const k=Math.min(1,mx/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);const x=c.getContext('2d');x.drawImage(i,0,0,c.width,c.height);if(label){const h=Math.max(16,Math.round(c.width/30));x.fillStyle='rgba(0,0,0,.55)';x.fillRect(0,c.height-h-10,c.width,h+10);x.fillStyle='#fff';x.font=Math.round(h*.8)+'px Cairo,Arial,sans-serif';x.textBaseline='middle';x.direction='rtl';x.textAlign='right';x.fillText(label,c.width-8,c.height-(h+10)/2)}URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',q))};i.onerror=()=>no(new Error('صورة غير صالحة'));i.src=u});
@@ -134,9 +135,9 @@ function projView(){
   if(!byP(S.products).length)pcard.append(empty('لا توجد منتجات بعد. أضف منتجاً أو استورد من Excel.'));box.append(pcard);
   const ch=el('input',{placeholder:'السلسلة (مثلاً كارفور)',list:'chains'}),dl=el('datalist',{id:'chains'},[...new Set(S.branches.map(x=>x.chain).filter(Boolean))].map(x=>el('option',{value:x}))),gv=el('select',{},el('option',{value:'',text:'— المحافظة —'}),GOV.map(g=>el('option',{text:g}))),bn=el('input',{placeholder:'اسم الفرع (مثلاً المعادي)'}),la=el('input',{placeholder:'خط العرض',inputmode:'decimal'}),lo=el('input',{placeholder:'خط الطول',inputmode:'decimal'}),ra=el('input',{placeholder:'النطاق بالمتر',inputmode:'numeric',value:'100'}),dy=el('select',{},DAYS.map(d=>el('option',{text:d}))),od=el('input',{placeholder:'الترتيب',inputmode:'numeric'});
   const bc=el('div',{class:'c'},el('h2',{text:'خط السير: الفروع'}),ch,dl,el('div',{style:'height:8px'}),bn,el('div',{style:'height:8px'}),gv,el('div',{class:'r',style:'margin-top:8px'},la,lo,el('button',{text:'📍 موقعي',on:{click:()=>pos().then(p=>{la.value=p.lat.toFixed(6);lo.value=p.lng.toFixed(6)}).catch(err)}})),el('div',{class:'r',style:'margin-top:8px'},ra,dy,od),
-    el('button',{class:'p',style:'margin-top:8px',text:'إضافة فرع',on:{click:async()=>{if(!ch.value.trim()||!bn.value.trim()||!gv.value||!la.value||!lo.value)return toast('السلسلة والفرع والمحافظة والموقع مطلوبين');await addDoc(C('branches'),{projectId:S.pid,chain:ch.value.trim(),gov:gv.value,name:bn.value.trim(),lat:+la.value,lng:+lo.value,radius:+ra.value||100,day:dy.value,order:+od.value||0});bn.value=la.value=lo.value=od.value=''}}}));
+    el('button',{class:'p',style:'margin-top:8px',text:'إضافة فرع',on:{click:async()=>{if(!ch.value.trim()||!bn.value.trim()||!gv.value||!la.value||!lo.value)return toast('السلسلة والفرع والمحافظة والموقع مطلوبين');await addDoc(C('branches'),{projectId:S.pid,chain:ch.value.trim(),gov:gv.value,name:bn.value.trim(),lat:+la.value,lng:+lo.value,radius:+ra.value||100,day:dy.value,days:dy.value?[dy.value]:[],order:+od.value||0});bn.value=la.value=lo.value=od.value=''}}}));
   byP(S.branches).sort((a,b)=>DAYS.indexOf(a.day)-DAYS.indexOf(b.day)||a.order-b.order).forEach(b=>{
-    bc.append(el('div',{class:'i'},el('div',{class:'n'},el('div',{text:`${b.code?b.code+' · ':''}${bl(b)}${b.area?' · '+b.area:''} · ${b.day||'—'}`}),b.lat!=null?el('a',{class:'m',href:`https://www.google.com/maps?q=${b.lat},${b.lng}`,target:'_blank',rel:'noopener',text:`${b.lat}, ${b.lng} · نطاق ${b.radius}م`}):el('div',{class:'m',style:'color:var(--d)',text:'⚠ بدون موقع'}),b.posPending?el('div',{class:'m',text:'🟡 موقع مثبّت من المنسق — راجعه ثم اعتمده'}):''),
+    bc.append(el('div',{class:'i'},el('div',{class:'n'},el('div',{text:`${b.code?b.code+' · ':''}${bl(b)}${b.area?' · '+b.area:''} · ${dtxt(b)||'—'}`}),b.lat!=null?el('a',{class:'m',href:`https://www.google.com/maps?q=${b.lat},${b.lng}`,target:'_blank',rel:'noopener',text:`${b.lat}, ${b.lng} · نطاق ${b.radius}م`}):el('div',{class:'m',style:'color:var(--d)',text:'⚠ بدون موقع'}),b.posPending?el('div',{class:'m',text:'🟡 موقع مثبّت من المنسق — راجعه ثم اعتمده'}):''),
       b.posPending?el('button',{class:'s',text:'✔ اعتماد',on:{click:()=>updateDoc(D('branches',b.id),{posPending:false})}}):'',el('button',{class:'s',text:'✏️',on:{click:()=>openDrawer('تعديل فرع',editBranch(b))}}),el('button',{class:'d s',text:'حذف',on:{click:()=>deleteDoc(D('branches',b.id))}})));});
   if(!byP(S.branches).length)bc.append(empty('لا توجد فروع بعد. أضف فرعاً أو استورد من Excel.'));box.append(bc);return box;
 }
@@ -144,7 +145,7 @@ function projView(){
 function checklist(sel){
   const box=el('div'),set=new Set(sel||[]);
   S.projects.forEach(p=>{const bs=S.branches.filter(b=>b.projectId===p.id);if(!bs.length)return;box.append(el('div',{class:'m',style:'margin-top:6px',text:p.name}));
-    bs.forEach(b=>box.append(el('label',{class:'chk'},el('input',{type:'checkbox',...(set.has(b.id)?{checked:''}:{}),on:{change:e=>e.target.checked?set.add(b.id):set.delete(b.id)}}),`${bl(b)} (${b.day})`)))});
+    bs.forEach(b=>box.append(el('label',{class:'chk'},el('input',{type:'checkbox',...(set.has(b.id)?{checked:''}:{}),on:{change:e=>e.target.checked?set.add(b.id):set.delete(b.id)}}),`${bl(b)} (${dtxt(b)||'—'})`)))});
   return{node:box,get:()=>[...set]};
 }
 const SUF='@1.bingoo',CS={open:false,q:'',f:'all',pg:0,show:false,edit:null};
@@ -337,28 +338,29 @@ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWor
 /* ---------- Excel import & editing ---------- */
 const ED={b:null,p:null},IM={kind:'',pid:'',rows:[],dup:0,nopos:0,bad:[]};
 const nz=h=>String(h).trim().toLowerCase().replace(/\s+/g,''),pickv=(r,names)=>{for(const k of Object.keys(r))if(names.includes(nz(k)))return r[k];return ''};
-const BN={chain:['chains_ar','السلسلة','سلسلة','chain'],chainEn:['chains'],name:['الفرع','اسمالفرع','فرع','branch','name','branchname'],gov:['المحافظة','محافظة','gov','governorate'],lat:['خطالعرض','lat','latitude'],lng:['خطالطول','lng','lon','longitude'],radius:['النطاق','radius'],day:['اليوم','day'],order:['الترتيب','order'],code:['code','كود','الكود','كودالفرع'],cls:['classification'],conc:['conc'],street:['street','الشارع','العنوان'],area:['area','المنطقة'],merchCode:['merchandiserscode','كودالمندوب'],merchName:['merchandisersnamear','اسمالمندوب'],title:['title']};
+const BN={chain:['chains_ar','السلسلة','سلسلة','chain'],chainEn:['chains'],name:['الفرع','اسمالفرع','فرع','branch','name','branchname'],gov:['المحافظة','محافظة','gov','governorate'],lat:['خطالعرض','lat','latitude'],lng:['خطالطول','lng','lon','longitude'],radius:['النطاق','radius'],day:['اليوم','day','dayofvisitar','dayofvisit','ايامالزيارة','أيامالزيارة'],order:['الترتيب','order'],code:['code','كود','الكود','كودالفرع'],cls:['classification'],conc:['conc'],street:['street','الشارع','العنوان'],area:['area','المنطقة'],merchCode:['merchandiserscode','كودالمندوب'],merchName:['merchandisersnamear','اسمالمندوب'],title:['title']};
 const PN={name:['المنتج','اسمالمنتج','منتج','name','product'],family:['العائلة','عائلةالمنتج','family'],code:['الكود','كودالمنتج','code'],category:['category','التصنيف','الفئة'],brand:['brand','البراند','الماركة'],barcode:['barcode','الباركود'],msl:['msl']};
 const num=v=>v===''||v==null?null:(isNaN(+v)?NaN:+v),bk=x=>[x.chain,x.name,x.gov].map(v=>String(v||'').trim().toLowerCase()).join('|');
 async function dlTemplate(kind){await loadX();const rows=kind==='branches'?[['السلسلة','الفرع','المحافظة','خط العرض','خط الطول','النطاق','اليوم','الترتيب'],['كارفور','المعادي','القاهرة',29.9602,31.2569,100,'السبت',1]]:[['المنتج','العائلة','الكود','التصنيف','البراند','الباركود'],['منتج تجريبي','عائلة 1','P001','Mondelez','Cadbury','']];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Sheet1');XLSX.writeFile(wb,kind+'_template.xlsx')}
 async function readFile(file,kind){
   await loadX();const wb=XLSX.read(await file.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}),out=[],bad=[],groups={};let dup=0,nopos=0;
-  const cur=(kind==='branches'?S.branches:S.products).filter(x=>x.projectId===S.pid),keyOf=x=>String(kind==='branches'?(x.code?'c:'+x.code:bk(x)):(x.code||x.name)).toLowerCase(),seen=new Map(cur.map(x=>[keyOf(x),x.id]));
+  const cur=(kind==='branches'?S.branches:S.products).filter(x=>x.projectId===S.pid),exist=new Set(cur.map(x=>x.id)),upd=[],keyOf=x=>String(kind==='branches'?(x.code?'c:'+x.code:bk(x)):(x.code||x.name)).toLowerCase(),seen=new Map(cur.map(x=>[keyOf(x),x.id]));
   rows.forEach((r,i)=>{const at=i+2;
     if(kind==='branches'){const g=k=>String(pickv(r,BN[k])).trim(),name=g('name');if(!name){bad.push(at+': اسم الفرع ناقص');return}
       const la=num(g('lat')),lo=num(g('lng'));if((la!=null&&(isNaN(la)||Math.abs(la)>90))||(lo!=null&&(isNaN(lo)||Math.abs(lo)>180))){bad.push(at+': إحداثيات غير صالحة');return}
-      const d=g('day'),chainEn=g('chainEn'),mc=g('merchCode'),mn=g('merchName'),o={code:g('code'),chain:g('chain')||chainEn,chainEn,name,gov:g('gov'),area:g('area'),street:g('street'),classification:g('cls'),conc:g('conc'),merchCode:mc==='-'?'':mc,merchName:mn==='-'?'':mn,title:g('title'),lat:la,lng:lo,radius:num(g('radius'))||100,day:DAYS.includes(d)?d:'',order:num(g('order'))||0};
+      const dl=new Set(parseDays(g('day')));Object.keys(r).forEach(k=>{if(DAYK[dayN(k)]&&String(r[k]).trim())dl.add(DAYK[dayN(k)])});const dys=DAYS.filter(x=>dl.has(x)),chainEn=g('chainEn'),mc=g('merchCode'),mn=g('merchName'),o={code:g('code'),chain:g('chain')||chainEn,chainEn,name,gov:g('gov'),area:g('area'),street:g('street'),classification:g('cls'),conc:g('conc'),merchCode:mc==='-'?'':mc,merchName:mn==='-'?'':mn,title:g('title'),lat:la,lng:lo,radius:num(g('radius'))||100,day:dys[0]||'',days:dys,order:num(g('order'))||0};
       const k=keyOf(o);let id=seen.get(k);
-      if(id)dup++;else{id=doc(C('branches')).id;seen.set(k,id);if(la==null||lo==null){o.lat=o.lng=null;nopos++}o._id=id;out.push(o)}
+      if(id){dup++;if(exist.has(id)&&dys.length)upd.push({id,days:dys,day:dys[0]})}else{id=doc(C('branches')).id;seen.set(k,id);if(la==null||lo==null){o.lat=o.lng=null;nopos++}o._id=id;out.push(o)}
       if(o.merchCode)(groups[o.merchCode]=groups[o.merchCode]||{name:o.merchName,title:o.title,ids:[]}).ids.push(id)}
     else{const name=String(pickv(r,PN.name)).trim();if(!name){bad.push(at+': اسم المنتج ناقص');return}
       const o={name,family:String(pickv(r,PN.family)).trim(),code:String(pickv(r,PN.code)).trim(),category:String(pickv(r,PN.category)).trim(),brand:String(pickv(r,PN.brand)).trim(),barcode:String(pickv(r,PN.barcode)).trim(),msl:String(pickv(r,PN.msl)).trim(),image:''},k=String(o.code||o.name).toLowerCase();if(seen.has(k)){dup++;return}seen.set(k,1);out.push(o)}});
   const rts=Object.entries(groups).map(([code,gp])=>({merchCode:code,name:'مندوب '+code+(gp.name?' - '+gp.name:''),kind:gp.title,ids:[...new Set(gp.ids)],exists:S.routes.some(x=>x.projectId===S.pid&&x.merchCode===code),coordUids:S.users.filter(u=>String(u.code||'')===code).map(u=>u.id)}));
-  Object.assign(IM,{kind,pid:S.pid,rows:out,dup,nopos,bad,rts,days:[]});render();
+  Object.assign(IM,{kind,pid:S.pid,rows:out,dup,nopos,bad,rts,upd,days:[]});render();
 }
 async function commitIM(){try{const c=IM.kind;
   for(let i=0;i<IM.rows.length;i+=400){const b=writeBatch(db);IM.rows.slice(i,i+400).forEach(r=>{const {_id,...d}=r;b.set(_id?D(c,_id):doc(C(c)),{...d,projectId:IM.pid})});await b.commit()}
+  for(let i=0;i<(IM.upd||[]).length;i+=400){const b=writeBatch(db);IM.upd.slice(i,i+400).forEach(u=>b.update(D('branches',u.id),{days:u.days,day:u.day}));await b.commit()}
   let rn=0;if(c==='branches')for(const r of IM.rts.filter(x=>!x.exists)){await addDoc(C('routes'),{projectId:IM.pid,name:r.name,kind:r.kind||'',merchCode:r.merchCode,branchIds:r.ids,days:IM.days,coordUids:r.coordUids,active:true});if(r.coordUids.length)await syncAccess(r.ids,r.coordUids);rn++}
   toast('تم استيراد '+IM.rows.length+(rn?' وإنشاء '+rn+' خط سير':''));IM.kind='';render()}catch(e){err(e)}}
 function importCard(){
@@ -367,7 +369,7 @@ function importCard(){
   c.append(row('branches','الفروع / خط السير'),row('products','المنتجات'));
   if(IM.kind){const pn=(S.projects.find(p=>p.id===IM.pid)||{}).name,br=IM.kind==='branches';
     c.append(el('div',{class:'m',style:'margin-top:10px',text:'معاينة '+(br?'الفروع':'المنتجات')+' ← مشروع: '+pn}),
-      el('div',{text:'✅ جديد: '+IM.rows.length+' · ⏭ موجود/مكرر: '+IM.dup+(br?' · ⚠ بدون موقع: '+IM.nopos:'')+' · ❌ أخطاء: '+IM.bad.length}));
+      el('div',{text:'✅ جديد: '+IM.rows.length+' · ⏭ موجود/مكرر: '+IM.dup+(br?' · ⚠ بدون موقع: '+IM.nopos+' · 🗓 تحديث أيام فروع موجودة: '+(IM.upd||[]).length:'')+' · ❌ أخطاء: '+IM.bad.length}));
     if(IM.bad.length)c.append(el('div',{class:'m',text:IM.bad.slice(0,8).join(' | ')}));
     if(br&&IM.rts.length){const nw=IM.rts.filter(x=>!x.exists);
       c.append(el('div',{style:'margin-top:8px',text:'🛣️ خطوط السير (حسب كود المندوب): '+nw.length+' جديد'+(nw.length<IM.rts.length?' · '+(IM.rts.length-nw.length)+' موجود (اتخطّى)':'')+' · مربوط بمنسق بالكود: '+nw.filter(x=>x.coordUids.length).length}),
@@ -383,11 +385,11 @@ function editBranch(b){
     gov=el('select',{},el('option',{value:'',text:'— المحافظة —'}),[...(b.gov&&!GOV.includes(b.gov)?[b.gov]:[]),...GOV].map(g=>{const o=el('option',{text:g});if(g===b.gov)o.selected=true;return o})),
     lat=el('input',{value:b.lat==null?'':b.lat,placeholder:'خط العرض',inputmode:'decimal'}),lng=el('input',{value:b.lng==null?'':b.lng,placeholder:'خط الطول',inputmode:'decimal'}),
     radius=el('input',{value:b.radius==null?100:b.radius,placeholder:'النطاق م',inputmode:'numeric'}),
-    day=el('select',{},el('option',{value:'',text:'— اليوم —'}),DAYS.map(d=>{const o=el('option',{text:d});if(d===b.day)o.selected=true;return o})),order=el('input',{value:b.order==null?'':b.order,placeholder:'الترتيب',inputmode:'numeric'});
+    dsel=new Set(bdays(b)),dbtn=el('div',{class:'r',style:'margin-top:6px'},DAYS.map(d=>{const bt=el('button',{type:'button',class:'s'+(dsel.has(d)?' on':''),text:d,on:{click:()=>{dsel.has(d)?dsel.delete(d):dsel.add(d);bt.classList.toggle('on',dsel.has(d))}}});return bt})),order=el('input',{value:b.order==null?'':b.order,placeholder:'الترتيب',inputmode:'numeric'});
   return el('div',{class:'c',style:'background:var(--bg)'},chain,el('div',{style:'height:6px'}),name,el('div',{style:'height:6px'}),gov,
-    el('div',{class:'r',style:'margin-top:6px'},lat,lng,el('button',{text:'📍 موقعي',on:{click:()=>pos().then(p=>{lat.value=p.lat.toFixed(6);lng.value=p.lng.toFixed(6)}).catch(err)}})),el('div',{class:'r',style:'margin-top:6px'},radius,day,order),
+    el('div',{class:'r',style:'margin-top:6px'},lat,lng,el('button',{text:'📍 موقعي',on:{click:()=>pos().then(p=>{lat.value=p.lat.toFixed(6);lng.value=p.lng.toFixed(6)}).catch(err)}})),el('div',{class:'r',style:'margin-top:6px'},radius,order),el('label',{text:'أيام الزيارة (ممكن أكتر من يوم)'}),dbtn,
     el('button',{class:'p',style:'margin-top:8px',text:'حفظ',on:{click:async()=>{const la=num(lat.value),lo=num(lng.value);if(!name.value.trim()||isNaN(la)||isNaN(lo))return toast('تأكد من الاسم والإحداثيات');
-      try{await updateDoc(D('branches',b.id),{chain:chain.value.trim(),name:name.value.trim(),gov:gov.value,lat:la,lng:lo,radius:+radius.value||100,day:day.value,order:+order.value||0});closeDrawer();toast('تم الحفظ')}catch(e){err(e)}}}}));
+      try{await updateDoc(D('branches',b.id),{chain:chain.value.trim(),name:name.value.trim(),gov:gov.value,lat:la,lng:lo,radius:+radius.value||100,day:DAYS.filter(x=>dsel.has(x))[0]||'',days:DAYS.filter(x=>dsel.has(x)),order:+order.value||0});closeDrawer();toast('تم الحفظ')}catch(e){err(e)}}}}));
 }
 function editProd(p){
   const nm=el('input',{value:p.name||'',placeholder:'الاسم'}),fm=el('input',{value:p.family||'',placeholder:'العائلة'}),cd=el('input',{value:p.code||'',placeholder:'الكود',dir:'ltr'}),ct=el('input',{value:p.category||'',placeholder:'التصنيف (Category)'}),brd=el('input',{value:p.brand||'',placeholder:'البراند'}),bcd=el('input',{value:p.barcode||'',placeholder:'الباركود',dir:'ltr'}),im=el('input',{type:'file',accept:'image/*'});
@@ -396,7 +398,7 @@ function editProd(p){
 }
 /* ---------- Routes & template copy ---------- */
 const RT={open:false,id:null,name:'',branchIds:[],days:[],coords:[],q:''};
-const routeIds=()=>{const d=DAYS[(new Date().getDay()+1)%7],o=[],w=S.sched&&S.sched.days&&S.sched.days[d];if(w&&w.length)return[...w];S.routes.filter(r=>r.active!==false&&(r.days||[]).includes(d)).forEach(r=>(r.branchIds||[]).forEach(id=>{if(!o.includes(id))o.push(id)}));const f=o.filter(id=>{const b=S.branches.find(x=>x.id===id);return !b||!b.day||b.day===d});return f.length?f:o};
+const routeIds=()=>{const d=DAYS[(new Date().getDay()+1)%7],o=[],w=S.sched&&S.sched.days&&S.sched.days[d];if(w&&w.length)return[...w];S.routes.filter(r=>r.active!==false&&(r.days||[]).includes(d)).forEach(r=>(r.branchIds||[]).forEach(id=>{if(!o.includes(id))o.push(id)}));const f=o.filter(id=>{const b=S.branches.find(x=>x.id===id);return !b||!bdays(b).length||hasDay(b,d)});return f.length?f:o};
 const copyCtl=t=>{const sel=el('select',{style:'width:auto;max-width:110px;padding:4px'},S.projects.map(p=>{const o=el('option',{value:p.id,text:p.name});if(p.id===t.projectId)o.selected=true;return o}));
   return [sel,el('button',{class:'s',text:'📄 نسخ',on:{click:async()=>{const {id,...d}=t,same=sel.value===t.projectId;try{await addDoc(C('templates'),{...d,projectId:sel.value,name:same?t.name+' (نسخة)':t.name,...(same?{}:{chains:[],govs:[],families:[]})});toast('تم النسخ')}catch(e){err(e)}}}})]};
 async function syncAccess(ids,uids){for(const uid of uids)for(let i=0;i<ids.length;i+=400)await updateDoc(D('users',uid),{branchIds:arrayUnion(...ids.slice(i,i+400))})}
@@ -491,11 +493,11 @@ const fmtH=ms=>{const m=Math.floor(Math.max(0,ms)/60000);return Math.floor(m/60)
 const greet=()=>{const h=new Date().getHours(),n=((S.me&&S.me.name)||'').trim().split(/\s+/)[0];return(h<12?'صباح الخير':'مساء الخير')+(n?' يا '+n:'')+' 👋'};
 function dayStats(){
   const td=ymd(),plan=S.plans.find(p=>p.date===td),mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)),has=id=>S.branches.some(b=>b.id===id),t=DAYS[(new Date().getDay()+1)%7];
-  let ids=plan?plan.branchIds:routeIds();if(!ids.length)ids=mine.filter(b=>b.day===t).map(b=>b.id);ids=[...new Set(ids)].filter(has);
+  let ids=plan?plan.branchIds:routeIds();if(!ids.length)ids=mine.filter(b=>hasDay(b,t)).map(b=>b.id);ids=[...new Set(ids)].filter(has);
   const sc=S.sched&&S.sched.days;let wkIds=[];
   if(sc&&DAYS.some(d=>(sc[d]||[]).length)){DAYS.forEach(d=>wkIds.push(...(sc[d]||[])))}
   else if(S.routes.some(r=>r.active!==false)){S.routes.filter(r=>r.active!==false).forEach(r=>wkIds.push(...(r.branchIds||[])))}
-  else{wkIds=mine.filter(b=>b.day).map(b=>b.id)}
+  else{wkIds=mine.filter(b=>bdays(b).length).map(b=>b.id)}
   wkIds=[...new Set(wkIds)].filter(has);
   const ws=new Date();ws.setHours(0,0,0,0);ws.setDate(ws.getDate()-((ws.getDay()+1)%7));
   const today=S.visits.filter(v=>ymd(v.startTs)===td),week=S.visits.filter(v=>v.startTs>=ws.getTime()),cnt=(arr,list)=>new Set(arr.filter(v=>v.status==='closed'&&list.includes(v.branchId)).map(v=>v.branchId)).size;
@@ -547,7 +549,7 @@ const needsRv=v=>!v.reviewed&&(v.lateClose||(v.endTs&&(v.endTs-v.startTs)>MAXH*3
 const tfm=t=>new Date(t).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}),toLocal=t=>new Date(t-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
 function todayIdsFor(u){const td=ymd(),t=DAYS[(new Date().getDay()+1)%7],pl=S.plans.find(p=>p.date===td&&p.coordUid===u.id);if(pl)return pl.branchIds;
   const sc=S.schedules.find(x=>x.id===u.id),w=sc&&sc.days&&sc.days[t];if(w&&w.length)return w;
-  const o=[];S.routes.filter(r=>r.active!==false&&(r.coordUids||[]).includes(u.id)&&(r.days||[]).includes(t)).forEach(r=>(r.branchIds||[]).forEach(id=>{if(!o.includes(id))o.push(id)}));const f=o.filter(id=>{const b=S.branches.find(x=>x.id===id);return !b||!b.day||b.day===t});return f.length?f:o}
+  const o=[];S.routes.filter(r=>r.active!==false&&(r.coordUids||[]).includes(u.id)&&(r.days||[]).includes(t)).forEach(r=>(r.branchIds||[]).forEach(id=>{if(!o.includes(id))o.push(id)}));const f=o.filter(id=>{const b=S.branches.find(x=>x.id===id);return !b||!bdays(b).length||hasDay(b,t)});return f.length?f:o}
 function adminClose(v){
   const lv=S.live.find(x=>x.id===v.coordUid),def=v.endTs||(lv&&lv.ts>v.startTs&&lv.ts<=Date.now()?lv.ts:Math.min(Date.now(),v.startTs+36e5)),en=el('input',{type:'datetime-local',value:toLocal(def)}),nt=el('input',{placeholder:'ملاحظة (اختياري)',value:v.adminNote||''});
   openDrawer('ضبط وقت خروج الزيارة',el('div',{},el('div',{class:'m',text:v.coordName+' · '+v.branchName}),el('div',{class:'m',text:'بدأت: '+fmt(v.startTs)}),el('label',{text:'وقت الخروج الفعلي'}),en,el('label',{text:'ملاحظة'}),nt,
@@ -657,10 +659,10 @@ function coordView(){
     bt.addEventListener('click',async()=>{if(b.lat==null){if(!await confirmBox('هل أنت داخل الفرع الآن؟ سيتم تثبيت موقعك الحالي كموقع للفرع.'))return;bt.disabled=true;try{const p=await pos();await updateDoc(D('branches',b.id),{lat:p.lat,lng:p.lng,posBy:S.me.id,posTs:Date.now(),posPending:true})}catch(e){bt.disabled=false;err(e)}return}bt.disabled=true;try{const p=await pos(),d=dist(p.lat,p.lng,b.lat,b.lng);
       if(d>b.radius){bt.disabled=false;return toast(`أنت بعيد عن الفرع بحوالي ${Math.round(d)} متر. النطاق المسموح ${b.radius} متر.`)}
       const now=Date.now(),dk=D('days',S.me.id+'_'+ymd());if(!S.day)await setDoc(dk,{coordUid:S.me.id,coordName:S.me.name,date:ymd(),startTs:now,startLat:p.lat,startLng:p.lng});else if(S.day.endTs)await setDoc(dk,{endTs:null,endLat:null,endLng:null},{merge:true});await addDoc(C('visits'),{projectId:b.projectId,branchId:b.id,branchName:bl(b),coordUid:S.me.id,coordName:S.me.name,status:'open',startTs:now,startLat:p.lat,startLng:p.lng,startDist:d})}catch(e){bt.disabled=false;err(e)}});
-    box.append(el('div',{class:'c'},el('div',{class:'r'},el('div',{},el('b',{text:bl(b)}),el('div',{class:'m',text:`${pr.name||''} · ${b.day||today}${doneT(b.id)?' · ✅ تمت اليوم':''}${CO.d[b.id]!=null?' · '+(CO.d[b.id]/1000).toFixed(1)+' كم':''}`}),el('a',{class:'m',href:`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`,target:'_blank',rel:'noopener',text:'🧭 اتجاهات'})),bt)));});
+    box.append(el('div',{class:'c'},el('div',{class:'r'},el('div',{},el('b',{text:bl(b)}),el('div',{class:'m',text:`${pr.name||''} · ${dtxt(b)||today}${doneT(b.id)?' · ✅ تمت اليوم':''}${CO.d[b.id]!=null?' · '+(CO.d[b.id]/1000).toFixed(1)+' كم':''}`}),el('a',{class:'m',href:`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`,target:'_blank',rel:'noopener',text:'🧭 اتجاهات'})),bt)));});
   {const lastV={};S.visits.filter(v=>v.status==='closed').forEach(v=>{if(!lastV[v.branchId]||v.startTs>lastV[v.branchId])lastV[v.branchId]=v.startTs});
     const t=el('table'),h=el('tr');['الفرع','اليوم','آخر زيارة','الحالة'].forEach(x=>h.append(el('th',{text:x})));t.append(h);
-    allMine.slice().sort((a,b)=>DAYS.indexOf(a.day)-DAYS.indexOf(b.day)||(a.order||0)-(b.order||0)).forEach(b=>{const r=el('tr');[bl(b),b.day||'—',lastV[b.id]?fmt(lastV[b.id]):'—',doneT(b.id)?'✅ تمت اليوم':pl.includes(b.id)?'⏳ مجدولة اليوم':'—'].forEach(x=>r.append(el('td',{text:x})));t.append(r)});
+    allMine.slice().sort((a,b)=>DAYS.indexOf(a.day)-DAYS.indexOf(b.day)||(a.order||0)-(b.order||0)).forEach(b=>{const r=el('tr');[bl(b),dtxt(b)||'—',lastV[b.id]?fmt(lastV[b.id]):'—',doneT(b.id)?'✅ تمت اليوم':pl.includes(b.id)?'⏳ مجدولة اليوم':'—'].forEach(x=>r.append(el('td',{text:x})));t.append(r)});
     box.append(el('div',{class:'c'},el('h2',{text:'📋 جدول زياراتي — كل فروعي ('+allMine.length+')'}),allMine.length?el('div',{class:'w'},t):empty('لا توجد فروع مسندة لك.')))}
   box.append(el('div',{class:'note',text:'ℹ️ افتح الزيارة فور دخولك الفرع (لازم تكون داخل نطاقه)، ويومك بيبدأ تلقائياً مع أول زيارة. ولا تقفلها إلا بعد ما تخلّص شغلك وقبل ما تخرج. المدة بين الفتح والقفل هي وقتك الفعلي في الفرع، وعلى أساسها بتتحسب ساعات عملك.'}));
   const done=S.visits.filter(v=>v.status==='closed').sort((a,b)=>b.startTs-a.startTs).slice(0,5);
