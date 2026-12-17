@@ -269,7 +269,7 @@ function repView(){
 const CO={ord:null,d:{}},PL={date:'',uid:'',vals:{}},AN={t:''},MP={el:null,map:null,g:null,fit:false};
 const ymd=t=>{const d=t?new Date(t):new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
 PL.date=ymd();
-async function nearest(){try{const p=await pos(),mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)&&b.lat!=null),plan=S.plans.find(x=>x.date===ymd()),pl=plan?plan.branchIds:routeIds();
+async function nearest(){try{const p=await pos(),mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)&&b.lat!=null),pl=routeIds();
   CO.d={};mine.forEach(b=>CO.d[b.id]=dist(p.lat,p.lng,b.lat,b.lng));
   let cur=p,left=mine.filter(b=>!pl.length||pl.includes(b.id)),ord=[];
   while(left.length){left.sort((a,b)=>dist(cur.lat,cur.lng,a.lat,a.lng)-dist(cur.lat,cur.lng,b.lat,b.lng));const n=left.shift();ord.push(n.id);cur=n}
@@ -489,8 +489,8 @@ let SMR=null;
 const fmtH=ms=>{const m=Math.floor(Math.max(0,ms)/60000);return Math.floor(m/60)+' س '+(m%60)+' د'};
 const greet=()=>{const h=new Date().getHours(),n=((S.me&&S.me.name)||'').trim().split(/\s+/)[0];return(h<12?'صباح الخير':'مساء الخير')+(n?' يا '+n:'')+' 👋'};
 function dayStats(){
-  const td=ymd(),plan=S.plans.find(p=>p.date===td),mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)),has=id=>S.branches.some(b=>b.id===id),t=DAYS[(new Date().getDay()+1)%7];
-  let ids=plan?plan.branchIds:routeIds();if(!ids.length)ids=mine.filter(b=>b.day===t).map(b=>b.id);ids=[...new Set(ids)].filter(has);
+  const td=ymd(),mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)),has=id=>S.branches.some(b=>b.id===id),t=DAYS[(new Date().getDay()+1)%7];
+  let ids=routeIds();ids=[...new Set(ids)].filter(has);
   const sc=S.sched&&S.sched.days;let wkIds=[];
   if(sc&&DAYS.some(d=>(sc[d]||[]).length)){DAYS.forEach(d=>wkIds.push(...(sc[d]||[])))}
   else if(S.routes.some(r=>r.active!==false)){S.routes.filter(r=>r.active!==false).forEach(r=>wkIds.push(...(r.branchIds||[])))}
@@ -643,12 +643,12 @@ function coordView(){
       lateCard(open),photoCard(open),rows.map(r=>r.node),el('label',{text:'ملاحظات'}),nt,btn));box.append(...tplForms(open));box.append(perfCard());
     return box;
   }
-  const td=ymd(),plan=S.plans.find(p=>p.date===td),pl=plan?[...new Set(plan.branchIds)]:routeIds(),doneT=id=>S.visits.some(v=>v.branchId===id&&ymd(v.startTs)===td),
+  const td=ymd(),pl=routeIds(),doneT=id=>S.visits.some(v=>v.branchId===id&&ymd(v.startTs)===td),
     rank=b=>{if(CO.ord){const i=CO.ord.indexOf(b.id);return i<0?1e6:i}const j=pl.indexOf(b.id);return j<0?1e6:j};
   const allMine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)).sort((a,b)=>rank(a)-rank(b)||DAYS.indexOf(a.day)-DAYS.indexOf(b.day)||a.order-b.order);
   const mine=allMine.filter(b=>pl.includes(b.id));
   const others=allMine.filter(b=>!pl.includes(b.id));
-  box.append(el('div',{class:'c'},el('div',{class:'m',text:`اليوم: ${today} · 📍 يتم تسجيل موقعك وبيانات جهازك أثناء استخدام التطبيق`}),el('div',{class:'r',style:'margin-top:8px'},el('button',{class:'s',text:'📍 رتّب الأقرب أولاً',on:{click:nearest}}),pl.length?el('span',{class:'m',text:`📅 خطة اليوم: ${pl.length} فروع`}):'')));
+  box.append(el('div',{class:'c'},el('div',{class:'m',text:`اليوم: ${today} · 📍 يتم تسجيل موقعك وبيانات جهازك أثناء استخدام التطبيق`}),el('div',{class:'r',style:'margin-top:8px'},el('button',{class:'s',text:'📍 رتّب الأقرب أولاً',on:{click:nearest}}),pl.length?el('span',{class:'m',text:`📅 زيارات اليوم (خط السير): ${pl.length} فروع`}):'')));
   box.append(el('div',{class:'note',text:'ℹ️ افتح الزيارة فور دخولك الفرع (لازم تكون داخل نطاقه)، ولا تقفلها إلا بعد ما تخلّص شغلك وقبل ما تخرج. المدة بين الفتح والقفل هي وقتك الفعلي في الفرع، وعلى أساسها بتتحسب ساعات عملك.'}));
   if(!mine.length)box.append(el('div',{class:'c m',text:pl.length?'لا توجد فروع اليوم ضمن الفروع المسندة لك.':'لا توجد فروع مجدولة لك اليوم'}));
   box.append(el('div',{class:'m',style:'margin:8px 2px;font-weight:600;color:var(--t)',text:'فروع اليوم ('+mine.length+')'}));
