@@ -64,20 +64,20 @@ function confirmBox(msg,okText){return new Promise(res=>{const ov=document.creat
   ov.querySelector('.mt').textContent=msg;ov.querySelector('.y').textContent=okText||'تأكيد';ov.querySelector('.x').onclick=()=>done(false);ov.querySelector('.y').onclick=()=>done(true);ov.onclick=e=>{if(e.target===ov)done(false)};document.body.append(ov)})}
 $('#ins').replaceChildren(ico('download',18));
 const root=document.documentElement,isDark=()=>root.getAttribute('data-theme')==='dark'||(!root.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme:dark)').matches),isLangAr=()=>root.getAttribute('data-lang')==='ar'||!root.getAttribute('data-lang');
-document.addEventListener('DOMContentLoaded',()=>{const langBtn=document.createElement('button');langBtn.id='lang';langBtn.title='اللغة الإنجليزية';langBtn.style='margin-left:8px';langBtn.dir='ltr';langBtn.innerHTML='🇸🇦';const header=document.querySelector('.hd');if(header)header.append(langBtn)})
 const paintTh=()=>{$('#th').replaceChildren(ico(isDark()?'sun':'moon',18))};
 try{const t=localStorage.getItem('theme');if(t)root.setAttribute('data-theme',t)}catch(e){}
 paintTh();
-// Initialize language preference (Arabic by default)
+// Initialize language: check saved preference or default to Arabic
 try{const t=localStorage.getItem('appLang');if(t)root.setAttribute('data-lang',t);else root.setAttribute('data-lang','ar')}catch(e){}
 
-// Paint language button text - called after DOM is ready
-const paintLang=()=>{const lb=document.getElementById('lang');if(lb){lb.innerHTML=isLangAr()?'🇸🇦':'🇬🇧'}};
+// Create language button and set up language switching
+document.addEventListener('DOMContentLoaded',()=>{const langBtn=document.createElement('button');langBtn.id='lang';langBtn.title='اللغة الإنجليزية';langBtn.style='margin-left:8px';langBtn.dir='ltr';langBtn.innerHTML='🇸🇦';const header=document.querySelector('.hd');if(header)header.append(langBtn);
 
-// Run after small delay to ensure button exists
-setTimeout(paintLang, 100);
+// Set initial button text based on language direction
+const lb=document.getElementById('lang');if(lb){lb.innerHTML=isLangAr()?'🇸🇦':'🇬🇧'}}
 
-$('#lang').on('click',()=>{const nl=root.getAttribute('data-lang')==='ar'?'en':'ar';root.setAttribute('data-lang',nl);localStorage.setItem('appLang',nl);paintLang()})
+// Handle language switch
+const langBtn=document.getElementById('lang');if(langBtn){langBtn.onclick=()=>{const nl=root.getAttribute('data-lang')==='ar'?'en':'ar';root.setAttribute('data-lang',nl);localStorage.setItem('appLang',nl);const lb=document.getElementById('lang');if(lb){lb.innerHTML=nl==='ar'?'🇸🇦':'🇬🇧'}}})
 $('#th').addEventListener('click',()=>{const t=isDark()?'light':'dark';root.setAttribute('data-theme',t);try{localStorage.setItem('theme',t)}catch(e){}paintTh()});
 const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,y]of Object.entries(a)){if(x==='on')for(const[v,f]of Object.entries(y))e.addEventListener(v,f);else if(x==='text')e.textContent=y;else if(x==='value')e.value=y;else e.setAttribute(x,y)}k.flat().forEach(c=>e.append(c));if(t==='button'){const q=IBM[e.textContent.replace(/\ufe0f/g,'')];if(q){e.textContent='';e.append(ico(q[0],16));e.title=e.title||q[1];e.classList.add('ib')}}else if(t==='td'){const q=BDG[e.textContent];if(q){const sp=document.createElement('span');sp.className='bd '+q;sp.textContent=e.textContent;e.textContent='';e.append(sp)}}return e};
 const S={projects:[],products:[],branches:[],visits:[],users:[],creds:[],live:[],templates:[],reports:[],plans:[],routes:[],schedules:[],sched:null,days:[],leaves:[],day:null,from:Date.now()-30*864e5,pid:'',tab:'today',me:null,admin:false,busy:false};
