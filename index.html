@@ -654,11 +654,22 @@ function coordView(){
   box.append(el('div',{class:'m',style:'margin:8px 2px;font-weight:600;color:var(--t)',text:'فروع اليوم ('+mine.length+')'}));
   const othersBox=el('details',{class:'c'},el('summary',{style:'cursor:pointer;font-weight:600',text:'فروع باقي الأيام ('+others.length+') — للعرض فقط'}));
   const canStartVisit=!!(S.day&&!S.day.endTs);
-  mine.forEach(b=>{const pr=S.projects.find(p=>p.id===b.projectId)||{},bt=el('button',{class:'p s',text:b.lat==null?'📍 تثبيت موقع الفرع':'فتح زيارة',...(b.lat!=null&&!canStartVisit?{disabled:'',title:'ابدأ يومك أولاً'}:{})});
-    bt.addEventListener('click',async()=>{if(b.lat==null){if(!await confirmBox('هل أنت داخل الفرع الآن؟ سيتم تثبيت موقعك الحالي كموقع للفرع.'))return;bt.disabled=true;try{const p=await pos();await updateDoc(D('branches',b.id),{lat:p.lat,lng:p.lng,posBy:S.me.id,posTs:Date.now(),posPending:true})}catch(e){bt.disabled=false;err(e)}return}if(!S.day||S.day.endTs)return toast('لازم تضغط «بدء اليوم» الأول قبل فتح الزيارة');bt.disabled=true;try{const p=await pos(),d=dist(p.lat,p.lng,b.lat,b.lng);
+  const addBranch=(b,container,allowOpen)=>{
+    const pr=S.projects.find(p=>p.id===b.projectId)||{},isToday=pl.includes(b.id);
+    const blocked=b.lat!=null&&(!canStartVisit||!allowOpen);
+    const bt=el('button',{class:'p s',text:b.lat==null?'📍 تثبيت موقع الفرع':'فتح زيارة',...(blocked?{disabled:'',title:!allowOpen?('متاح يوم '+(b.day||'المحدد')):'ابدأ يومك أولاً'}:{})});
+    bt.addEventListener('click',async()=>{
+      if(!allowOpen)return toast('الزيارة متاحة فقط في اليوم المحدد ('+(b.day||today)+')');
+      if(b.lat==null){if(!await confirmBox('هل أنت داخل الفرع الآن؟ سيتم تثبيت موقعك الحالي كموقع للفرع.'))return;bt.disabled=true;try{const p=await pos();await updateDoc(D('branches',b.id),{lat:p.lat,lng:p.lng,posBy:S.me.id,posTs:Date.now(),posPending:true})}catch(e){bt.disabled=false;err(e)}return}
+      if(!S.day||S.day.endTs)return toast('لازم تضغط «بدء اليوم» الأول قبل فتح الزيارة');
+      bt.disabled=true;try{const p=await pos(),d=dist(p.lat,p.lng,b.lat,b.lng);
       if(d>b.radius){bt.disabled=false;return toast(`أنت بعيد عن الفرع بحوالي ${Math.round(d)} متر. النطاق المسموح ${b.radius} متر.`)}
-      await addDoc(C('visits'),{projectId:b.projectId,branchId:b.id,branchName:bl(b),coordUid:S.me.id,coordName:S.me.name,status:'open',startTs:Date.now(),startLat:p.lat,startLng:p.lng,startDist:d})}catch(e){btn.disabled=false;err(e)}});
-    box.append(el('div',{class:'c'},el('div',{class:'r'},el('div',{},el('b',{text:bl(b)}),el('div',{class:'m',text:`${pr.name||''} · ${b.day||today}${doneT(b.id)?' · ✅ تمت اليوم':''}${CO.d[b.id]!=null?' · '+(CO.d[b.id]/1000).toFixed(1)+' كم':''}`}),el('a',{class:'m',href:`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`,target:'_blank',rel:'noopener',text:'🧭 اتجاهات'})),bt)));});
+      await addDoc(C('visits'),{projectId:b.projectId,branchId:b.id,branchName:bl(b),coordUid:S.me.id,coordName:S.me.name,status:'open',startTs:Date.now(),startLat:p.lat,startLng:p.lng,startDist:d})}catch(e){bt.disabled=false;err(e)}});
+    container.append(el('div',{class:'c'},el('div',{class:'r'},el('div',{},el('b',{text:bl(b)}),el('div',{class:'m',text:`${pr.name||''} · ${b.day||today}${isToday?' · 📅 اليوم':''}${!allowOpen?' · 🔒 للعرض فقط':''}${doneT(b.id)?' · ✅ تمت اليوم':''}${CO.d[b.id]!=null?' · '+(CO.d[b.id]/1000).toFixed(1)+' كم':''}`}),b.lat!=null?el('a',{class:'m',href:`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`,target:'_blank',rel:'noopener',text:'🧭 اتجاهات'}):''),bt)));
+  };
+  mine.forEach(b=>addBranch(b,box,true));
+  others.forEach(b=>addBranch(b,othersBox,false));
+  if(others.length)box.append(othersBox);
   const done=S.visits.filter(v=>v.status==='closed').sort((a,b)=>b.startTs-a.startTs).slice(0,5);
   {const wc=weekCard();if(wc)box.append(wc)}box.append(perfCard());
   return box;
