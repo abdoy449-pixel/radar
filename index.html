@@ -491,20 +491,15 @@ const greet=()=>{const h=new Date().getHours(),n=((S.me&&S.me.name)||'').trim().
 function dayStats(){
   const td=ymd(),plan=S.plans.find(p=>p.date===td),mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)),has=id=>S.branches.some(b=>b.id===id),t=DAYS[(new Date().getDay()+1)%7];
   let ids=plan?plan.branchIds:routeIds();if(!ids.length)ids=mine.filter(b=>b.day===t).map(b=>b.id);ids=[...new Set(ids)].filter(has);
-  const sc=S.sched&&S.sched.days;let wkSlots=0,wkIds=[];
-  if(sc&&DAYS.some(d=>(sc[d]||[]).length)){DAYS.forEach(d=>{const a=(sc[d]||[]).filter(has);wkSlots+=a.length;wkIds.push(...a)})}
-  else if(S.routes.some(r=>r.active!==false)){S.routes.filter(r=>r.active!==false).forEach(r=>{const a=(r.branchIds||[]).filter(has);wkSlots+=a.length*Math.max(1,(r.days||[]).length);wkIds.push(...a)})}
-  else{
-    const byDay={};mine.forEach(b=>{if(b.day){(byDay[b.day]=byDay[b.day]||[]).push(b.id)}});
-    const days=Object.keys(byDay);
-    if(days.length){days.forEach(d=>{wkSlots+=byDay[d].length;wkIds.push(...byDay[d])})}
-    else{wkSlots=ids.length;wkIds=[...ids]}
-  }
+  const sc=S.sched&&S.sched.days;let wkIds=[];
+  if(sc&&DAYS.some(d=>(sc[d]||[]).length)){DAYS.forEach(d=>wkIds.push(...(sc[d]||[])))}
+  else if(S.routes.some(r=>r.active!==false)){S.routes.filter(r=>r.active!==false).forEach(r=>wkIds.push(...(r.branchIds||[])))}
+  else{wkIds=mine.filter(b=>b.day).map(b=>b.id)}
   wkIds=[...new Set(wkIds)].filter(has);
   const ws=new Date();ws.setHours(0,0,0,0);ws.setDate(ws.getDate()-((ws.getDay()+1)%7));
   const today=S.visits.filter(v=>ymd(v.startTs)===td),week=S.visits.filter(v=>v.startTs>=ws.getTime()),cnt=(arr,list)=>new Set(arr.filter(v=>v.status==='closed'&&list.includes(v.branchId)).map(v=>v.branchId)).size;
-  const wDone=new Set(week.filter(v=>v.status==='closed'&&wkIds.includes(v.branchId)).map(v=>ymd(v.startTs)+'|'+v.branchId)).size;
-  return{total:ids.length,done:cnt(today,ids),wTotal:wkSlots,wDone,ms:today.reduce((a,v)=>a+((v.endTs||Date.now())-v.startTs),0)}}
+  const wDone=cnt(week,wkIds);
+  return{total:ids.length,done:cnt(today,ids),wTotal:wkIds.length,wDone,ms:today.reduce((a,v)=>a+((v.endTs||Date.now())-v.startTs),0)}}
 function summaryCard(open){
   const st=dayStats(),pct=st.total?Math.min(100,Math.round(st.done*100/st.total)):0,hrs=el('b',{style:'font-size:24px;display:block',text:fmtH(st.ms)}),
     stat=(v,l)=>el('div',{},el('b',{style:'font-size:24px;display:block',text:v}),el('span',{class:'m',text:l}));
@@ -648,20 +643,22 @@ function coordView(){
       lateCard(open),photoCard(open),rows.map(r=>r.node),el('label',{text:'ملاحظات'}),nt,btn));box.append(...tplForms(open));box.append(perfCard());
     return box;
   }
-  const td=ymd(),plan=S.plans.find(p=>p.date===td),pl=plan?plan.branchIds:routeIds(),doneT=id=>S.visits.some(v=>v.branchId===id&&ymd(v.startTs)===td),
-    rank=b=>{if(CO.ord){const i=CO.ord.indexOf(b.id);return i<0?1e6:i}return pl.includes(b.id)?pl.indexOf(b.id):1e6};
-  const mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)).sort((a,b)=>rank(a)-rank(b)||(b.day===today)-(a.day===today)||DAYS.indexOf(a.day)-DAYS.indexOf(b.day)||a.order-b.order);
+  const td=ymd(),plan=S.plans.find(p=>p.date===td),pl=plan?[...new Set(plan.branchIds)]:routeIds(),doneT=id=>S.visits.some(v=>v.branchId===id&&ymd(v.startTs)===td),
+    rank=b=>{if(CO.ord){const i=CO.ord.indexOf(b.id);return i<0?1e6:i}const j=pl.indexOf(b.id);return j<0?1e6:j};
+  const allMine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)).sort((a,b)=>rank(a)-rank(b)||DAYS.indexOf(a.day)-DAYS.indexOf(b.day)||a.order-b.order);
+  const mine=allMine.filter(b=>pl.includes(b.id));
+  const others=allMine.filter(b=>!pl.includes(b.id));
   box.append(el('div',{class:'c'},el('div',{class:'m',text:`اليوم: ${today} · 📍 يتم تسجيل موقعك وبيانات جهازك أثناء استخدام التطبيق`}),el('div',{class:'r',style:'margin-top:8px'},el('button',{class:'s',text:'📍 رتّب الأقرب أولاً',on:{click:nearest}}),pl.length?el('span',{class:'m',text:`📅 خطة اليوم: ${pl.length} فروع`}):'')));
   box.append(el('div',{class:'note',text:'ℹ️ افتح الزيارة فور دخولك الفرع (لازم تكون داخل نطاقه)، ولا تقفلها إلا بعد ما تخلّص شغلك وقبل ما تخرج. المدة بين الفتح والقفل هي وقتك الفعلي في الفرع، وعلى أساسها بتتحسب ساعات عملك.'}));
-  if(!mine.length)box.append(el('div',{class:'c m',text:'لا توجد فروع مخصصة لك.'}));
-  box.append(el('div',{class:'m',style:'margin:8px 2px;font-weight:600;color:var(--t)',text:pl.length?'فروع اليوم ('+pl.length+')':'لا توجد فروع مجدولة لك اليوم'}));
-  const othersBox=el('details',{class:'c'},el('summary',{style:'cursor:pointer',text:pl.length?'فروع أخرى مسندة لك (غير مجدولة اليوم)':'كل فروعك المسندة'}));
-  mine.forEach(b=>{const pr=S.projects.find(p=>p.id===b.projectId)||{},bt=el('button',{class:'p s',text:b.lat==null?'📍 تثبيت موقع الفرع':'فتح زيارة'});
-    bt.addEventListener('click',async()=>{if(b.lat==null){if(!await confirmBox('هل أنت داخل الفرع الآن؟ سيتم تثبيت موقعك الحالي كموقع للفرع.'))return;bt.disabled=true;try{const p=await pos();await updateDoc(D('branches',b.id),{lat:p.lat,lng:p.lng,posBy:S.me.id,posTs:Date.now(),posPending:true})}catch(e){bt.disabled=false;err(e)}return}bt.disabled=true;try{const p=await pos(),d=dist(p.lat,p.lng,b.lat,b.lng);
+  if(!mine.length)box.append(el('div',{class:'c m',text:pl.length?'لا توجد فروع اليوم ضمن الفروع المسندة لك.':'لا توجد فروع مجدولة لك اليوم'}));
+  box.append(el('div',{class:'m',style:'margin:8px 2px;font-weight:600;color:var(--t)',text:'فروع اليوم ('+mine.length+')'}));
+  const othersBox=el('details',{class:'c'},el('summary',{style:'cursor:pointer;font-weight:600',text:'فروع باقي الأيام ('+others.length+') — للعرض فقط'}));
+  const canStartVisit=!!(S.day&&!S.day.endTs);
+  mine.forEach(b=>{const pr=S.projects.find(p=>p.id===b.projectId)||{},bt=el('button',{class:'p s',text:b.lat==null?'📍 تثبيت موقع الفرع':'فتح زيارة',...(b.lat!=null&&!canStartVisit?{disabled:'',title:'ابدأ يومك أولاً'}:{})});
+    bt.addEventListener('click',async()=>{if(b.lat==null){if(!await confirmBox('هل أنت داخل الفرع الآن؟ سيتم تثبيت موقعك الحالي كموقع للفرع.'))return;bt.disabled=true;try{const p=await pos();await updateDoc(D('branches',b.id),{lat:p.lat,lng:p.lng,posBy:S.me.id,posTs:Date.now(),posPending:true})}catch(e){bt.disabled=false;err(e)}return}if(!S.day||S.day.endTs)return toast('لازم تضغط «بدء اليوم» الأول قبل فتح الزيارة');bt.disabled=true;try{const p=await pos(),d=dist(p.lat,p.lng,b.lat,b.lng);
       if(d>b.radius){bt.disabled=false;return toast(`أنت بعيد عن الفرع بحوالي ${Math.round(d)} متر. النطاق المسموح ${b.radius} متر.`)}
-      await addDoc(C('visits'),{projectId:b.projectId,branchId:b.id,branchName:bl(b),coordUid:S.me.id,coordName:S.me.name,status:'open',startTs:Date.now(),startLat:p.lat,startLng:p.lng,startDist:d})}catch(e){bt.disabled=false;err(e)}});
-    (pl.includes(b.id)?box:othersBox).append(el('div',{class:'c'},el('div',{class:'r'},el('div',{},el('b',{text:bl(b)}),el('div',{class:'m',text:`${pr.name||''} · ${b.day}${b.day===today?' (اليوم)':''}${pl.includes(b.id)?' · 📅 في الخطة':''}${doneT(b.id)?' · ✅ تمت اليوم':''}${CO.d[b.id]!=null?' · '+(CO.d[b.id]/1000).toFixed(1)+' كم':''}`}),el('a',{class:'m',href:`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`,target:'_blank',rel:'noopener',text:'🧭 اتجاهات'})),bt)))});
-  if(othersBox.children.length>1)box.append(othersBox);
+      await addDoc(C('visits'),{projectId:b.projectId,branchId:b.id,branchName:bl(b),coordUid:S.me.id,coordName:S.me.name,status:'open',startTs:Date.now(),startLat:p.lat,startLng:p.lng,startDist:d})}catch(e){btn.disabled=false;err(e)}});
+    box.append(el('div',{class:'c'},el('div',{class:'r'},el('div',{},el('b',{text:bl(b)}),el('div',{class:'m',text:`${pr.name||''} · ${b.day||today}${doneT(b.id)?' · ✅ تمت اليوم':''}${CO.d[b.id]!=null?' · '+(CO.d[b.id]/1000).toFixed(1)+' كم':''}`}),el('a',{class:'m',href:`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`,target:'_blank',rel:'noopener',text:'🧭 اتجاهات'})),bt)));});
   const done=S.visits.filter(v=>v.status==='closed').sort((a,b)=>b.startTs-a.startTs).slice(0,5);
   {const wc=weekCard();if(wc)box.append(wc)}box.append(perfCard());
   return box;
