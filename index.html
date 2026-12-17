@@ -490,21 +490,27 @@ const fmtH=ms=>{const m=Math.floor(Math.max(0,ms)/60000);return Math.floor(m/60)
 const greet=()=>{const h=new Date().getHours(),n=((S.me&&S.me.name)||'').trim().split(/\s+/)[0];return(h<12?'صباح الخير':'مساء الخير')+(n?' يا '+n:'')+' 👋'};
 function dayStats(){
   const td=ymd(),plan=S.plans.find(p=>p.date===td),mine=S.branches.filter(b=>(S.me.branchIds||[]).includes(b.id)),has=id=>S.branches.some(b=>b.id===id),t=DAYS[(new Date().getDay()+1)%7];
-  let ids=plan?plan.branchIds:routeIds();if(!ids.length)ids=mine.filter(b=>b.day===t).map(b=>b.id);ids=ids.filter(has);
-  const sc=S.sched&&S.sched.days;let wk=[];
-  if(sc&&DAYS.some(d=>(sc[d]||[]).length))wk=DAYS.flatMap(d=>sc[d]||[]);
-  else if(S.routes.some(r=>r.active!==false))wk=S.routes.filter(r=>r.active!==false).flatMap(r=>r.branchIds||[]);
-  else{const lg=mine.filter(b=>b.day).map(b=>b.id);wk=lg.length?lg:mine.map(b=>b.id)}
-  wk=[...new Set([...wk,...ids])].filter(has);
+  let ids=plan?plan.branchIds:routeIds();if(!ids.length)ids=mine.filter(b=>b.day===t).map(b=>b.id);ids=[...new Set(ids)].filter(has);
+  const sc=S.sched&&S.sched.days;let wkSlots=0,wkIds=[];
+  if(sc&&DAYS.some(d=>(sc[d]||[]).length)){DAYS.forEach(d=>{const a=(sc[d]||[]).filter(has);wkSlots+=a.length;wkIds.push(...a)})}
+  else if(S.routes.some(r=>r.active!==false)){S.routes.filter(r=>r.active!==false).forEach(r=>{const a=(r.branchIds||[]).filter(has);wkSlots+=a.length*Math.max(1,(r.days||[]).length);wkIds.push(...a)})}
+  else{
+    const byDay={};mine.forEach(b=>{if(b.day){(byDay[b.day]=byDay[b.day]||[]).push(b.id)}});
+    const days=Object.keys(byDay);
+    if(days.length){days.forEach(d=>{wkSlots+=byDay[d].length;wkIds.push(...byDay[d])})}
+    else{wkSlots=ids.length;wkIds=[...ids]}
+  }
+  wkIds=[...new Set(wkIds)].filter(has);
   const ws=new Date();ws.setHours(0,0,0,0);ws.setDate(ws.getDate()-((ws.getDay()+1)%7));
   const today=S.visits.filter(v=>ymd(v.startTs)===td),week=S.visits.filter(v=>v.startTs>=ws.getTime()),cnt=(arr,list)=>new Set(arr.filter(v=>v.status==='closed'&&list.includes(v.branchId)).map(v=>v.branchId)).size;
-  return{total:ids.length,done:cnt(today,ids),wTotal:wk.length,wDone:cnt(week,wk),ms:today.reduce((a,v)=>a+((v.endTs||Date.now())-v.startTs),0)}}
+  const wDone=new Set(week.filter(v=>v.status==='closed'&&wkIds.includes(v.branchId)).map(v=>ymd(v.startTs)+'|'+v.branchId)).size;
+  return{total:ids.length,done:cnt(today,ids),wTotal:wkSlots,wDone,ms:today.reduce((a,v)=>a+((v.endTs||Date.now())-v.startTs),0)}}
 function summaryCard(open){
   const st=dayStats(),pct=st.total?Math.min(100,Math.round(st.done*100/st.total)):0,hrs=el('b',{style:'font-size:24px;display:block',text:fmtH(st.ms)}),
     stat=(v,l)=>el('div',{},el('b',{style:'font-size:24px;display:block',text:v}),el('span',{class:'m',text:l}));
   clearInterval(SMR);if(open)SMR=setInterval(()=>{if(!hrs.isConnected){clearInterval(SMR);return}hrs.textContent=fmtH(dayStats().ms)},30000);
   const c=el('div',{class:'c'},el('div',{style:'font-size:19px;font-weight:700;margin-bottom:10px',text:greet()}),
-    el('div',{class:'r',style:'text-align:center'},stat(st.total?st.done+'/'+st.total:'—','فروع اليوم'),stat(st.wTotal?st.wDone+'/'+st.wTotal:'—','فروع الأسبوع (جدولك)'),el('div',{},hrs,el('span',{class:'m',text:'ساعات العمل اليوم'}))),
+    el('div',{class:'r',style:'text-align:center'},stat(st.total?st.done+'/'+st.total:'—','فروع اليوم'),stat(st.wTotal?st.wDone+'/'+st.wTotal:'—','إجمالي فروع الأسبوع'),el('div',{},hrs,el('span',{class:'m',text:'ساعات العمل اليوم'}))),
     el('div',{style:'height:8px;background:var(--b);border-radius:4px;margin-top:10px'},el('div',{style:'height:8px;border-radius:4px;width:'+pct+'%;background:'+(pct>=100?'var(--ok)':'var(--p)')})));
   if(st.total&&st.done>=st.total)c.append(el('div',{class:'ok',style:'text-align:center;margin-top:6px',text:'✅ خلّصت كل فروع النهاردة'}));
   return c}
