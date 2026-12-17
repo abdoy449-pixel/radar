@@ -68,10 +68,15 @@ document.addEventListener('DOMContentLoaded',()=>{const langBtn=document.createE
 const paintTh=()=>{$('#th').replaceChildren(ico(isDark()?'sun':'moon',18))};
 try{const t=localStorage.getItem('theme');if(t)root.setAttribute('data-theme',t)}catch(e){}
 paintTh();
-try{const t=localStorage.getItem('appLang');if(t)root.setAttribute('data-lang',t);else root.setAttribute('data-lang','ar');paintLang()}catch(e){}
+// Initialize language preference (Arabic by default)
+try{const t=localStorage.getItem('appLang');if(t)root.setAttribute('data-lang',t);else root.setAttribute('data-lang','ar')}catch(e){}
 
-const paintLang=()=>{$('#lang').html(isLangAr()?'🇸🇦':'🇬🇧')};
-try{const t=localStorage.getItem('appLang');if(t)root.setAttribute('data-lang',t);else root.setAttribute('data-lang','ar');paintLang()}catch(e){}
+// Paint language button text - called after DOM is ready
+const paintLang=()=>{const lb=document.getElementById('lang');if(lb){lb.innerHTML=isLangAr()?'🇸🇦':'🇬🇧'}};
+
+// Run after small delay to ensure button exists
+setTimeout(paintLang, 100);
+
 $('#lang').on('click',()=>{const nl=root.getAttribute('data-lang')==='ar'?'en':'ar';root.setAttribute('data-lang',nl);localStorage.setItem('appLang',nl);paintLang()})
 $('#th').addEventListener('click',()=>{const t=isDark()?'light':'dark';root.setAttribute('data-theme',t);try{localStorage.setItem('theme',t)}catch(e){}paintTh()});
 const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,y]of Object.entries(a)){if(x==='on')for(const[v,f]of Object.entries(y))e.addEventListener(v,f);else if(x==='text')e.textContent=y;else if(x==='value')e.value=y;else e.setAttribute(x,y)}k.flat().forEach(c=>e.append(c));if(t==='button'){const q=IBM[e.textContent.replace(/\ufe0f/g,'')];if(q){e.textContent='';e.append(ico(q[0],16));e.title=e.title||q[1];e.classList.add('ib')}}else if(t==='td'){const q=BDG[e.textContent];if(q){const sp=document.createElement('span');sp.className='bd '+q;sp.textContent=e.textContent;e.textContent='';e.append(sp)}}return e};
